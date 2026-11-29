@@ -58,6 +58,7 @@ export const RESOURCE_LABELS: Record<string, string> = {
   rolebindings: 'Role Bindings',
   'helm-releases': 'Helm Releases',
   'helm-charts': 'Helm Charts',
+  'argo-applications': 'Argo CD',
 }
 
 export { CLUSTER_SCOPED_KINDS } from './resourceKinds'

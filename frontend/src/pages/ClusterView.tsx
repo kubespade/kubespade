@@ -14,6 +14,7 @@ import { isMfaReconnectError, isTransientNetworkError } from '../lib/apiError'
 import { PortForwardPage } from './PortForwardPage'
 import { HelmReleasesPage } from './HelmReleasesPage'
 import { HelmChartsPage } from './HelmChartsPage'
+import { ArgoApplicationsPage } from './ArgoApplicationsPage'
 import { OverviewTab } from './overview/OverviewTab'
 import type { HistoryPoint } from './overview/types'
 import { ResourceTable } from './ResourceTable'
@@ -447,6 +448,10 @@ export function ClusterView({ profile, displayName, resource, selectedNs, onNsCh
 
         {resource === 'helm-charts' && (
           <HelmChartsPage key={`${profile}/helm-charts`} profile={profile} />
+        )}
+
+        {resource === 'argo-applications' && (
+          <ArgoApplicationsPage key={`${profile}/argo-applications`} profile={profile} />
         )}
 
         {info && resource === 'nodes' && (

@@ -1,5 +1,5 @@
 import type { AccessCheck } from '../lib/k8sPermissions'
-import type { ApplicationList, ClusterInfo, CRDGroup, EKSCluster, HelmChart, HelmRelease, HelmRevision, NetworkMap, PortForwardSession, Profile, ResourceList } from '../types'
+import type { ApplicationList, ArgoApplicationDetail, ArgoApplicationList, ArgoDiffResult, ArgoTreeResult, ClusterInfo, CRDGroup, EKSCluster, HelmChart, HelmRelease, HelmRevision, NetworkMap, PortForwardSession, Profile, ResourceList } from '../types'
 import { authHeaders } from './token'
 
 export { withAccessToken } from './token'
@@ -402,6 +402,46 @@ export const api = {
     return request<{ groups: CRDGroup[] }>('GET', `${profilePath(profile)}/k8s/crd/groups`)
   },
 
+  listArgoApplications(profile: string) {
+    return request<ArgoApplicationList>('GET', `${profilePath(profile)}/k8s/argo/applications`)
+  },
+  getArgoApplication(profile: string, namespace: string, name: string) {
+    return request<ArgoApplicationDetail>(
+      'GET',
+      `${profilePath(profile)}/k8s/argo/applications/${encodeURIComponent(namespace)}/${encodeURIComponent(name)}`,
+    )
+  },
+  getArgoApplicationDiff(profile: string, namespace: string, name: string) {
+    return request<ArgoDiffResult>(
+      'GET',
+      `${profilePath(profile)}/k8s/argo/applications/${encodeURIComponent(namespace)}/${encodeURIComponent(name)}/diff`,
+    )
+  },
+  getArgoApplicationTree(profile: string, namespace: string, name: string) {
+    return request<ArgoTreeResult>(
+      'GET',
+      `${profilePath(profile)}/k8s/argo/applications/${encodeURIComponent(namespace)}/${encodeURIComponent(name)}/tree`,
+    )
+  },
+  refreshArgoApplication(profile: string, namespace: string, name: string) {
+    return request<{ ok: boolean }>(
+      'POST',
+      `${profilePath(profile)}/k8s/argo/applications/${encodeURIComponent(namespace)}/${encodeURIComponent(name)}/refresh`,
+    )
+  },
+  syncArgoApplication(profile: string, namespace: string, name: string) {
+    return request<{ ok: boolean }>(
+      'POST',
+      `${profilePath(profile)}/k8s/argo/applications/${encodeURIComponent(namespace)}/${encodeURIComponent(name)}/sync`,
+    )
+  },
+  rollbackArgoApplication(profile: string, namespace: string, name: string, historyId: number) {
+    return request<{ ok: boolean }>(
+      'POST',
+      `${profilePath(profile)}/k8s/argo/applications/${encodeURIComponent(namespace)}/${encodeURIComponent(name)}/rollback`,
+      { historyId },
+    )
+  },
   listHelmReleases(profile: string) {
     return request<{ releases: HelmRelease[] }>('GET', `${profilePath(profile)}/k8s/helm/releases`)
   },

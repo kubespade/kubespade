@@ -1,19 +1,30 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Check, ChevronDown, ChevronRight, Copy, Eye, EyeOff } from 'lucide-react'
 import type { NodePodSummary, ResourceEvent } from '../../api/client'
 import { formatAge } from '../../lib/formatAge'
+import { dataLangLabel, formatDataValue } from '../../lib/formatDataValue'
 import {
   configMapDataEntries,
   secretDataEntries,
   type DataEntry,
   type Prop,
 } from '../../lib/resourceInfoProps'
+import { HighlightedDataValue } from './HighlightedDataValue'
 
 export function KeyValueDataSection({ entries, masked = false }: {
   entries: DataEntry[]
   masked?: boolean
 }) {
-  const sorted = [...entries].sort((a, b) => a.key.localeCompare(b.key))
+  const sorted = useMemo(
+    () => [...entries].sort((a, b) => a.key.localeCompare(b.key)).map(e => {
+      if (e.binary) {
+        return { ...e, lang: 'text' as const, displayText: e.text, formatted: false }
+      }
+      const f = formatDataValue(e.key, e.text)
+      return { ...e, lang: f.lang, displayText: f.text, formatted: f.formatted }
+    }),
+    [entries],
+  )
   const [revealed, setRevealed] = useState<Set<string>>(new Set())
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
 
@@ -55,20 +66,25 @@ export function KeyValueDataSection({ entries, masked = false }: {
           </div>
         </div>
       )}
-      {sorted.map(({ key, text, binary }) => {
+      {sorted.map(({ key, text, binary, lang, displayText }) => {
         const isRevealed = !masked || revealed.has(key)
-        const display = isRevealed
-          ? text
-          : '•'.repeat(Math.min(Math.max(text.length, 8), 24))
+        const maskedText = '•'.repeat(Math.min(Math.max(text.length, 8), 24))
         return (
           <div key={key} className="ip-secret-row">
             <div className="ip-secret-row-head">
               <span className="ip-secret-key">{key}</span>
               {binary && <span className="ip-secret-tag">binary</span>}
+              {!binary && lang !== 'text' && (
+                <span className="ip-secret-tag ip-secret-tag-lang">{dataLangLabel(lang)}</span>
+              )}
             </div>
             <div className="ip-secret-val-wrap">
               <div className="ip-prop-field ip-prop-scroll">
-                <pre className={`ip-secret-val${isRevealed ? '' : ' ip-secret-val-masked'}`}>{display}</pre>
+                <HighlightedDataValue
+                  lang={lang}
+                  text={isRevealed ? displayText : maskedText}
+                  masked={!isRevealed}
+                />
               </div>
               <div className="ip-secret-val-actions">
                 {masked && (
@@ -84,7 +100,7 @@ export function KeyValueDataSection({ entries, masked = false }: {
                 <button
                   type="button"
                   className="ip-btn"
-                  onClick={() => copyText(key, text)}
+                  onClick={() => copyText(key, isRevealed ? displayText : text)}
                   data-tooltip={copiedKey === key ? 'Copied!' : 'Copy value'}
                 >
                   {copiedKey === key ? <Check size={12} /> : <Copy size={12} />}

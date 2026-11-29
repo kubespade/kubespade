@@ -101,6 +101,91 @@ export interface ApplicationList {
   items: Application[]
 }
 
+/** Argo CD Application CR (not the Deployments/StatefulSets Applications page). */
+export interface ArgoApplication {
+  name: string
+  namespace: string
+  project: string
+  syncStatus: string
+  healthStatus: string
+  repoURL: string
+  path: string
+  targetRevision: string
+  revision: string
+  destServer: string
+  destNamespace: string
+  age: number
+  /** Managing Application (app-of-apps), when known. */
+  parentName?: string
+  parentNamespace?: string
+}
+
+export interface ArgoApplicationList {
+  available: boolean
+  items: ArgoApplication[]
+}
+
+export interface ArgoResource {
+  group: string
+  version: string
+  kind: string
+  namespace: string
+  name: string
+  syncStatus: string
+  healthStatus: string
+  healthMsg?: string
+  requiresPrune?: boolean
+}
+
+export interface ArgoHistoryEntry {
+  id: number
+  revision: string
+  deployedAt?: string
+  sourcePath?: string
+  repoURL?: string
+  initiatedBy?: string
+}
+
+export interface ArgoApplicationDetail extends ArgoApplication {
+  autoSync: boolean
+  resources: ArgoResource[]
+  history: ArgoHistoryEntry[]
+}
+
+export interface ArgoResourceDiff {
+  group: string
+  kind: string
+  namespace: string
+  name: string
+  liveYaml: string
+  desiredYaml: string
+  modified: boolean
+}
+
+export interface ArgoDiffResult {
+  available: boolean
+  reason?: string
+  items: ArgoResourceDiff[]
+}
+
+export interface ArgoTreeNode {
+  group: string
+  version: string
+  kind: string
+  namespace: string
+  name: string
+  uid?: string
+  healthStatus?: string
+  healthMsg?: string
+  parentKeys: string[]
+}
+
+export interface ArgoTreeResult {
+  available: boolean
+  reason?: string
+  nodes: ArgoTreeNode[]
+}
+
 export interface NetworkMapNode {
   id: string
   kind: string

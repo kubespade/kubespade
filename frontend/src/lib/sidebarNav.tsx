@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react'
 import {
   Activity, AppWindow, Bell, Binary, Box, Boxes, Clock, Crown, Cpu, Database, FileKey, FileText,
-  Gauge, Globe, HardDrive, Key, LayoutDashboard, LayoutGrid,
+  Gauge, GitBranch, Globe, HardDrive, Key, LayoutDashboard, LayoutGrid,
   Layers, Link, ListOrdered, Lock, Network, Package, Paperclip, Play, Plug,
   Server, Share2, Shield, ShieldCheck, Sliders, Tag, Timer, TrendingUp, Umbrella,
   UserCheck, UserCircle, Users, Webhook,
 } from 'lucide-react'
+import { ArgoCdIcon } from '../components/ArgoCdIcon'
 import type { Resource } from './resourceKinds'
 
 export interface SidebarNavItem {
@@ -117,6 +118,14 @@ export const SIDEBAR_CATEGORIES: SidebarNavCategory[] = [
     items: [
       { id: 'helm-releases', label: 'Releases', icon: <Package size={12} /> },
       { id: 'helm-charts',   label: 'Charts',   icon: <LayoutGrid size={12} /> },
+    ],
+  },
+  {
+    id: 'gitops',
+    label: 'GitOps',
+    icon: <GitBranch size={11} />,
+    items: [
+      { id: 'argo-applications', label: 'Argo CD', icon: <ArgoCdIcon size={12} /> },
     ],
   },
 ]

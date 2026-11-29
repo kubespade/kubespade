@@ -9,6 +9,16 @@ interface Props {
   toYaml: string
   loading?: boolean
   error?: string
+  /** Default: Chart values.yaml */
+  title?: string
+  /** Shown while loading inside the body */
+  loadingMessage?: string
+  /** Summary when both sides match */
+  unchangedSummary?: string
+  /** Body message when both sides match */
+  unchangedMessage?: string
+  /** Start expanded (Argo sync drawer) */
+  defaultOpen?: boolean
 }
 
 export function HelmValuesDiffPanel({
@@ -18,8 +28,13 @@ export function HelmValuesDiffPanel({
   toYaml,
   loading,
   error,
+  title = 'Chart values.yaml',
+  loadingMessage = 'Fetching chart defaults…',
+  unchangedSummary = 'No changes in values.yaml',
+  unchangedMessage = 'values.yaml is identical between these versions.',
+  defaultOpen = false,
 }: Props) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(defaultOpen)
 
   const lines = useMemo(() => lineDiff(fromYaml, toYaml), [fromYaml, toYaml])
   const stats = useMemo(() => diffStats(lines), [lines])
@@ -28,7 +43,7 @@ export function HelmValuesDiffPanel({
   let summary = ''
   if (loading) summary = 'Loading…'
   else if (error) summary = 'Could not load chart values'
-  else if (unchanged) summary = 'No changes in values.yaml'
+  else if (unchanged) summary = unchangedSummary
   else summary = `+${stats.added} / −${stats.removed}`
 
   return (
@@ -44,7 +59,7 @@ export function HelmValuesDiffPanel({
           className={`helm-values-diff-chevron${open ? ' helm-values-diff-chevron-open' : ''}`}
         />
         <span className="helm-values-diff-title">
-          Chart values.yaml
+          {title}
           <em>{fromVersion} → {toVersion}</em>
         </span>
         <span className={`helm-values-diff-summary${error ? ' helm-values-diff-summary-err' : ''}`}>
@@ -53,7 +68,7 @@ export function HelmValuesDiffPanel({
       </button>
       {open && (
         <div className="helm-values-diff-body">
-          {loading && <div className="helm-values-diff-msg">Fetching chart defaults…</div>}
+          {loading && <div className="helm-values-diff-msg">{loadingMessage}</div>}
           {error && !loading && (
             <div className="helm-values-diff-msg helm-values-diff-msg-err">{error}</div>
           )}
@@ -61,7 +76,7 @@ export function HelmValuesDiffPanel({
             unchanged
               ? (
                 <div className="helm-values-diff-msg">
-                  values.yaml is identical between these versions.
+                  {unchangedMessage}
                 </div>
               )
               : <DiffView lines={lines} />

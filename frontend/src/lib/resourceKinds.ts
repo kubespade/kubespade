@@ -12,6 +12,7 @@ export type Resource =
   | 'validatingadmissionpolicies' | 'validatingadmissionpolicybindings'
   | 'serviceaccounts' | 'clusterroles' | 'roles' | 'clusterrolebindings' | 'rolebindings' | 'certificatesigningrequests'
   | 'helm-releases' | 'helm-charts'
+  | 'argo-applications'
   | `crd::${string}`
 
 /**

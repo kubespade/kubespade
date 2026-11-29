@@ -318,9 +318,12 @@ export function ContainerCard({ c, statuses, init, pvcByVolume, sources, onExec,
   const cardRef = useRef<HTMLDivElement>(null)
 
   const { text: stateText, cls: stateCls } = cs ? containerStateInfo(cs) : { text: '—', cls: '' }
-  const ready    = csr.ready === true
+  // Deployments/STS/etc. only have a pod template — no containerStatuses. Don't
+  // treat missing status as "not ready" (that was a false alarm on healthy apps).
+  const hasLiveStatus = !!cs
+  const ready = hasLiveStatus && csr.ready === true
   const restarts = Number(raw(csr.restartCount) || 0)
-  const image    = raw(cont.image)
+  const image = raw(cont.image)
 
   const ports = arr(cont.ports).map(p => `${raw(rec(p).containerPort)}/${raw(rec(p).protocol) || 'TCP'}`)
   const hasEnv = arr(cont.env).length > 0 || arr(cont.envFrom).length > 0
@@ -359,9 +362,11 @@ export function ContainerCard({ c, statuses, init, pvcByVolume, sources, onExec,
         {init && <span className="ip-container-tag">init</span>}
         <span className="ip-container-name">{name}</span>
         {stateText !== '—' && <span className={`ip-container-state ${stateCls}`}>{stateText}</span>}
-        <span className={ready ? 'ip-container-ready-yes' : 'ip-container-ready-no'}>
-          {ready ? '✓ ready' : '✗ not ready'}
-        </span>
+        {hasLiveStatus && (
+          <span className={ready ? 'ip-container-ready-yes' : 'ip-container-ready-no'}>
+            {ready ? '✓ ready' : '✗ not ready'}
+          </span>
+        )}
         {restarts > 0 && <span className="ip-container-restarts">×{restarts}</span>}
         {onExec && (
           <button className="ip-container-exec-btn" onClick={() => onExec(name)} data-tooltip="Terminal">
