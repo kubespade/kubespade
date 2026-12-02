@@ -4650,9 +4650,10 @@ button.name-filter-clear:hover {
 .argo-card.attn { background: var(--c-yellow-bg, rgba(232,184,74,.05)); }
 .argo-card.deg  { background: var(--c-red-bg, rgba(255,107,99,.06)); }
 .argo-card.focus {
-  outline: 1px solid var(--accent-border);
-  outline-offset: -1px;
-  background: color-mix(in srgb, var(--accent-bg) 55%, var(--card));
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  background: color-mix(in srgb, var(--accent-bg) 70%, var(--card));
+  box-shadow: inset 3px 0 0 var(--accent);
 }
 .argo-card.checked { background: color-mix(in srgb, var(--accent-bg) 35%, var(--card)); }
 .argo-card-parent { border-color: color-mix(in srgb, var(--accent-border) 35%, var(--border)); }

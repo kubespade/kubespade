@@ -4,6 +4,7 @@ const { BrowserWindow, shell, nativeTheme } = require('electron')
 const path = require('path')
 const fs = require('fs')
 const { windowBackground } = require('./themeColors')
+const { isSafeExternalURL } = require('./urlGuards')
 
 /** @type {import('electron').BrowserWindow | null} */
 let updatePopupWindow = null
@@ -195,13 +196,18 @@ function showUpdatePopup(app, mainWin, info, opts = {}) {
 
 function registerUpdatePopupIpc(app, ipcMain, checkAppUpdate) {
   ipcMain.handle('update-popup:download', async () => {
-    const url = popupInfo?.downloadUrl || 'https://kubespade.com/download.html'
+    // Never hand an unvalidated scheme (file:, custom:) to the OS. A crafted
+    // downloadUrl could otherwise reach a protocol handler; fall back to the
+    // fixed, known-safe page.
+    const candidate = popupInfo?.downloadUrl
+    const url = candidate && isSafeExternalURL(candidate) ? candidate : 'https://kubespade.com/download.html'
     await shell.openExternal(url)
     return { ok: true }
   })
 
   ipcMain.handle('update-popup:openRelease', async () => {
-    const url = popupInfo?.releaseUrl || 'https://github.com/kubespade/kubespade/releases'
+    const candidate = popupInfo?.releaseUrl
+    const url = candidate && isSafeExternalURL(candidate) ? candidate : 'https://github.com/kubespade/kubespade/releases'
     await shell.openExternal(url)
     return { ok: true }
   })

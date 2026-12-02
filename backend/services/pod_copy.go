@@ -99,9 +99,10 @@ func StatPodPath(
 	if err != nil {
 		return "", err
 	}
+	qp := shellSingleQuote(remotePath)
 	script := fmt.Sprintf(
-		`if [ -d %q ]; then printf dir; elif [ -e %q ]; then printf file; else printf missing; fi`,
-		remotePath, remotePath,
+		`if [ -d %s ]; then printf dir; elif [ -e %s ]; then printf file; else printf missing; fi`,
+		qp, qp,
 	)
 	var stdout, stderr bytes.Buffer
 	err = ExecContainerNoTTY(ctx, k8sCfg, namespace, podName, container,
@@ -208,7 +209,7 @@ func CopyToPod(
 
 	// Ensure remote destination directory exists.
 	var mkdirOut, mkdirErrBuf bytes.Buffer
-	mkdirCmd := []string{"sh", "-c", fmt.Sprintf("mkdir -p %q", remoteDir)}
+	mkdirCmd := []string{"sh", "-c", fmt.Sprintf("mkdir -p %s", shellSingleQuote(remoteDir))}
 	if err := ExecContainerNoTTY(ctx, k8sCfg, namespace, podName, container, mkdirCmd, nil, &mkdirOut, &mkdirErrBuf); err != nil {
 		msg := strings.TrimSpace(mkdirErrBuf.String())
 		if msg != "" {
@@ -436,18 +437,18 @@ func ListPodDirectory(
 	if nameFilter != "" {
 		// Fixed-string case-insensitive match over the full directory listing.
 		script = fmt.Sprintf(`
-dir=%q
+dir=%s
 if [ ! -e "$dir" ]; then printf 'ERR\tmissing\n'; exit 0; fi
 if [ ! -d "$dir" ]; then printf 'ERR\tnotdir\n'; exit 0; fi
 ls -1Ap "$dir" 2>/dev/null | grep -F -i -- %s | head -n %d
-`, remotePath, shellSingleQuote(nameFilter), maxPodDirEntries+1)
+`, shellSingleQuote(remotePath), shellSingleQuote(nameFilter), maxPodDirEntries+1)
 	} else {
 		script = fmt.Sprintf(`
-dir=%q
+dir=%s
 if [ ! -e "$dir" ]; then printf 'ERR\tmissing\n'; exit 0; fi
 if [ ! -d "$dir" ]; then printf 'ERR\tnotdir\n'; exit 0; fi
 ls -1Ap "$dir" 2>/dev/null | head -n %d
-`, remotePath, maxPodDirEntries+1)
+`, shellSingleQuote(remotePath), maxPodDirEntries+1)
 	}
 
 	cfg := rest.CopyConfig(k8sCfg)

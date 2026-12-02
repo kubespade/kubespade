@@ -218,9 +218,10 @@ export function ArgoApplicationsPage({ profile }: { profile: string }) {
     }))
     .sort((x, y) => x.key.localeCompare(y.key))
 
-  function groupOpen(key: string, anyAttention: boolean): boolean {
-    // Status chips / Filters: expand groups so matches aren’t hidden behind collapsed headers.
-    return openOverride[key] ?? (filtering || anyAttention)
+  function groupOpen(key: string, _anyAttention: boolean): boolean {
+    // Default open so rows exist for keyboard nav; user can still collapse.
+    // Filters / search still expand everything via list flattening above.
+    return openOverride[key] ?? true
   }
   function toggleGroup(key: string, cur: boolean) {
     setOpenOverride(o => ({ ...o, [key]: !cur }))
@@ -285,18 +286,23 @@ export function ArgoApplicationsPage({ profile }: { profile: string }) {
     if (navStack.length > 0 || batchConfirm) return
     function onKey(e: KeyboardEvent) {
       const t = e.target as HTMLElement | null
-      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) {
-        return
+      const inArgoSearch = !!t?.closest?.('.argo-search')
+      const inField = !!(t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable))
+      // From the always-visible search box, only ↑/↓ steal focus for list nav (typing still works).
+      if (inField) {
+        if (!(inArgoSearch && (e.key === 'ArrowDown' || e.key === 'ArrowUp'))) return
       }
       if (visibleRows.length === 0) return
       if (e.key === 'ArrowDown') {
         e.preventDefault()
+        if (inArgoSearch) (t as HTMLElement).blur()
         setFocusIdx(i => {
           if (i == null) return 0
           return Math.min(visibleRows.length - 1, i + 1)
         })
       } else if (e.key === 'ArrowUp') {
         e.preventDefault()
+        if (inArgoSearch) (t as HTMLElement).blur()
         setFocusIdx(i => {
           if (i == null) return 0
           return Math.max(0, i - 1)
@@ -321,6 +327,12 @@ export function ArgoApplicationsPage({ profile }: { profile: string }) {
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
   }, [navStack.length, batchConfirm, visibleRows, focusIdx])
+
+  useEffect(() => {
+    if (focusIdx == null) return
+    const el = document.querySelector('.argo-card.focus')
+    el?.scrollIntoView({ block: 'nearest' })
+  }, [focusIdx])
 
   function toggleChecked(key: string) {
     setChecked(prev => {

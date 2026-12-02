@@ -441,7 +441,7 @@
       const latest = withV(info.latest)
       subtitle.textContent = `You have ${current} · latest is ${latest}`
       message.innerHTML =
-        `KubeSpade <strong>${latest}</strong> is available. ` +
+        `KubeSpade <strong>${escapeHtml(latest)}</strong> is available. ` +
         `Download the new build from <a href="#" id="site-link">kubespade.com/download</a>.`
       const link = document.getElementById('site-link')
       if (link) {

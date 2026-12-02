@@ -18,7 +18,7 @@ Website: [https://www.kubespade.com](https://www.kubespade.com)
 
 ### Tags and source
 
-Desktop installers ship on [GitHub Releases](https://github.com/kubespade/kubespade/releases) with `SHA256SUMS.txt`. **Source in this repo matches Desktop v1.6.0+** (v1.5.0 was a source drop without a matching tag tree). Prefer the [Download](https://www.kubespade.com/download) page or the latest Release; verify checksums.
+Desktop installers ship on [GitHub Releases](https://github.com/kubespade/kubespade/releases) with `SHA256SUMS.txt`. **Source in this repo matches Desktop v1.6.1+** (v1.5.0 was a source drop without a matching tag tree). Prefer the [Download](https://www.kubespade.com/download) page or the latest Release; verify checksums.
 
 ---
 

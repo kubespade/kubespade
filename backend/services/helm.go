@@ -238,6 +238,11 @@ func ListHelmCharts(ctx context.Context, k8sCfg *rest.Config) ([]HelmChart, erro
 	return result, nil
 }
 
+// maxHelmReleaseDecoded caps the decompressed size of a Helm release Secret to
+// guard against gzip bombs from a hostile cluster (64 MiB is far above any real
+// release manifest, which is typically well under 1 MiB).
+const maxHelmReleaseDecoded = 64 << 20
+
 // decodeHelmRelease decodes a Helm v3 Secret payload: base64 → gzip → JSON.
 func decodeHelmRelease(raw []byte) (*helmReleaseData, error) {
 	decoded, err := base64.StdEncoding.DecodeString(string(raw))
@@ -249,9 +254,15 @@ func decodeHelmRelease(raw []byte) (*helmReleaseData, error) {
 		return nil, fmt.Errorf("gzip: %w", err)
 	}
 	defer gr.Close()
-	jsonData, err := io.ReadAll(gr)
+	// Cap decompressed size: a hostile/compromised API server (or anyone able to
+	// create secrets) could plant a gzip bomb in a helm.sh/release.v1 Secret that
+	// expands from a few KB to gigabytes and OOMs the app on any Helm list call.
+	jsonData, err := io.ReadAll(io.LimitReader(gr, maxHelmReleaseDecoded+1))
 	if err != nil {
 		return nil, fmt.Errorf("gzip read: %w", err)
+	}
+	if len(jsonData) > maxHelmReleaseDecoded {
+		return nil, fmt.Errorf("helm release payload exceeds %d bytes", maxHelmReleaseDecoded)
 	}
 	var rls helmReleaseData
 	if err := json.Unmarshal(jsonData, &rls); err != nil {
