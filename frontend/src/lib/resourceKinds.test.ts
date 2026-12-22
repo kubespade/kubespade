@@ -2,14 +2,17 @@ import { describe, it, expect } from 'vitest'
 import { isClusterScopedKind, CLUSTER_SCOPED_KINDS } from './resourceKinds'
 
 describe('isClusterScopedKind', () => {
-  it.each(['namespaces', 'clusterroles', 'clusterrolebindings', 'persistentvolumes', 'storageclasses'])(
+  it.each([
+    'namespaces', 'clusterroles', 'clusterrolebindings', 'persistentvolumes', 'storageclasses',
+    'deviceclasses', 'resourceslices',
+  ])(
     'treats %s as cluster-scoped',
     (kind) => {
       expect(isClusterScopedKind(kind)).toBe(true)
     },
   )
 
-  it.each(['pods', 'deployments', 'configmaps', 'services'])(
+  it.each(['pods', 'deployments', 'configmaps', 'services', 'resourceclaims', 'resourceclaimtemplates'])(
     'treats %s as namespaced',
     (kind) => {
       expect(isClusterScopedKind(kind)).toBe(false)

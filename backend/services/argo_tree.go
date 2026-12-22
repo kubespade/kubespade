@@ -3,7 +3,6 @@ package services
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"net/url"
 	"sort"
@@ -12,7 +11,7 @@ import (
 	"k8s.io/client-go/rest"
 )
 
-// ArgoTreeNode is one node from argocd-server resource-tree (flat + parentRefs).
+// ArgoTreeNode is one node from a resource tree (flat + parentKeys).
 type ArgoTreeNode struct {
 	Group        string   `json:"group"`
 	Version      string   `json:"version"`
@@ -25,9 +24,11 @@ type ArgoTreeNode struct {
 	ParentKeys   []string `json:"parentKeys"`
 }
 
-// ArgoTreeResult is returned by GET …/tree. Available=false → UI keeps Kind groups (2a).
+// ArgoTreeResult is returned by GET …/tree.
+// Source is "cluster" (live ownerRefs) or "argocd-server".
 type ArgoTreeResult struct {
 	Available bool           `json:"available"`
+	Source    string         `json:"source,omitempty"`
 	Reason    string         `json:"reason,omitempty"`
 	Nodes     []ArgoTreeNode `json:"nodes"`
 }
@@ -60,25 +61,34 @@ func argoResourceKey(group, kind, ns, name string) string {
 	return strings.ToLower(group) + "|" + kind + "|" + ns + "|" + name
 }
 
-// GetArgoResourceTree fetches the ownership tree via argocd-server Service proxy.
+// GetArgoResourceTree builds a live ownership tree from the cluster (ownerRefs).
+// argocd-server is optional enrichment only — auth failures never blank the tree.
 func GetArgoResourceTree(ctx context.Context, k8sCfg *rest.Config, appNamespace, appName string) (*ArgoTreeResult, error) {
+	cluster, err := BuildClusterResourceTree(ctx, k8sCfg, appNamespace, appName)
+	if err != nil {
+		return nil, err
+	}
+
+	// Optional: if argocd-server is reachable, prefer its tree (same shape).
+	if serverTree := tryArgoServerResourceTree(ctx, k8sCfg, appNamespace, appName); serverTree != nil && serverTree.Available && len(serverTree.Nodes) > 0 {
+		return serverTree, nil
+	}
+
+	return cluster, nil
+}
+
+func tryArgoServerResourceTree(ctx context.Context, k8sCfg *rest.Config, appNamespace, appName string) *ArgoTreeResult {
 	client, err := clientset(k8sCfg)
 	if err != nil {
-		return nil, fmt.Errorf("create k8s client: %w", err)
+		return nil
 	}
-
 	ref, err := findArgoServer(ctx, client, appNamespace)
 	if err != nil {
-		return &ArgoTreeResult{Available: false, Reason: err.Error(), Nodes: []ArgoTreeNode{}}, nil
+		return nil
 	}
-
 	token, err := argoLogin(ctx, client, ref)
 	if err != nil {
-		return &ArgoTreeResult{
-			Available: false,
-			Reason:    "Could not authenticate to argocd-server (" + err.Error() + "). Showing Kind groups.",
-			Nodes:     []ArgoTreeNode{},
-		}, nil
+		return nil
 	}
 
 	path := "/api/v1/applications/" + url.PathEscape(appName) + "/resource-tree"
@@ -88,20 +98,12 @@ func GetArgoResourceTree(ctx context.Context, k8sCfg *rest.Config, appNamespace,
 	}
 	raw, err := argoProxy(ctx, client, ref, http.MethodGet, path, params, token, nil)
 	if err != nil {
-		return &ArgoTreeResult{
-			Available: false,
-			Reason:    "argocd-server resource-tree failed: " + err.Error(),
-			Nodes:     []ArgoTreeNode{},
-		}, nil
+		return nil
 	}
 
 	var resp argoResourceTreeResp
 	if err := json.Unmarshal(raw, &resp); err != nil {
-		return &ArgoTreeResult{
-			Available: false,
-			Reason:    "Could not parse resource-tree response",
-			Nodes:     []ArgoTreeNode{},
-		}, nil
+		return nil
 	}
 
 	keySet := map[string]bool{}
@@ -147,5 +149,5 @@ func GetArgoResourceTree(ctx context.Context, k8sCfg *rest.Config, appNamespace,
 		return a.Name < b.Name
 	})
 
-	return &ArgoTreeResult{Available: true, Nodes: nodes}, nil
+	return &ArgoTreeResult{Available: true, Source: "argocd-server", Nodes: nodes}
 }

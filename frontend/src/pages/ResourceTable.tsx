@@ -20,6 +20,7 @@ import {
 } from '../components/DeleteOptionsFields'
 import { ActionButtons } from '../components/ActionButtons'
 import { ScaleDialog } from '../components/ScaleDialog'
+import { ResizePodDialog, type ContainerResourceDraft } from '../components/ResizePodDialog'
 import { PortForwardDialog } from '../components/PortForwardDialog'
 import { RolloutHistoryDialog } from '../components/RolloutHistoryDialog'
 import { ResourceInfoPanel } from '../components/ResourceInfoPanel'
@@ -306,6 +307,9 @@ export function ResourceTable({ profile, resource, namespaces, selectedNs, onNsC
 
   const [restartTarget, setRestartTarget] = useState<{ name: string; ns?: string } | null>(null)
   const [evictTarget, setEvictTarget] = useState<{ name: string; ns?: string } | null>(null)
+  const [resizeTarget, setResizeTarget] = useState<{ name: string; ns?: string } | null>(null)
+  const [resizeLoading, setResizeLoading] = useState(false)
+  const [resizeError, setResizeError] = useState('')
   const [suspendTarget, setSuspendTarget] = useState<{ name: string; ns?: string; resume: boolean } | null>(null)
   const [triggerTarget, setTriggerTarget] = useState<{ name: string; ns?: string } | null>(null)
   const [pauseTarget, setPauseTarget] = useState<{ name: string; ns?: string; resume: boolean } | null>(null)
@@ -379,6 +383,35 @@ export function ResourceTable({ profile, resource, namespaces, selectedNs, onNsC
       setScaleError(e instanceof Error ? e.message : 'Scale failed')
     } finally {
       setScaleLoading(false)
+    }
+  }
+
+  async function handleResize(containers: ContainerResourceDraft[]) {
+    if (!resizeTarget) return
+    setResizeLoading(true)
+    setResizeError('')
+    try {
+      await api.resizePod(
+        profile,
+        resizeTarget.name,
+        containers.map(c => ({
+          name: c.name,
+          cpuRequest: c.cpuRequest || undefined,
+          cpuLimit: c.cpuLimit || undefined,
+          memoryRequest: c.memoryRequest || undefined,
+          memoryLimit: c.memoryLimit || undefined,
+          clearCpuRequest: !c.cpuRequest,
+          clearCpuLimit: !c.cpuLimit,
+          clearMemoryRequest: !c.memoryRequest,
+          clearMemoryLimit: !c.memoryLimit,
+        })),
+        resizeTarget.ns,
+      )
+      setResizeTarget(null)
+    } catch (e) {
+      setResizeError(e instanceof Error ? e.message : 'Resize failed')
+    } finally {
+      setResizeLoading(false)
     }
   }
 
@@ -677,6 +710,8 @@ export function ResourceTable({ profile, resource, namespaces, selectedNs, onNsC
     setPfTarget,
     setRestartTarget,
     setEvictTarget,
+    setResizeTarget,
+    setResizeError,
     setScaleTarget,
     setScaleError,
     setTriggerTarget,
@@ -940,6 +975,18 @@ export function ResourceTable({ profile, resource, namespaces, selectedNs, onNsC
           onCancel={() => { setScaleTarget(null); setScaleError('') }}
           error={scaleError}
           loading={scaleLoading}
+        />
+      )}
+
+      {resizeTarget && (
+        <ResizePodDialog
+          profile={profile}
+          podName={resizeTarget.name}
+          namespace={resizeTarget.ns}
+          onConfirm={handleResize}
+          onCancel={() => { setResizeTarget(null); setResizeError('') }}
+          error={resizeError}
+          loading={resizeLoading}
         />
       )}
 

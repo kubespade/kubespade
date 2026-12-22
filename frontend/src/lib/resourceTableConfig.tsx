@@ -59,6 +59,10 @@ export const RESOURCE_LABELS: Record<string, string> = {
   'helm-releases': 'Helm Releases',
   'helm-charts': 'Helm Charts',
   'argo-applications': 'Argo CD',
+  resourceclaims: 'Resource Claims',
+  resourceclaimtemplates: 'Resource Claim Templates',
+  deviceclasses: 'Device Classes',
+  resourceslices: 'Resource Slices',
 }
 
 export { CLUSTER_SCOPED_KINDS } from './resourceKinds'
@@ -78,6 +82,7 @@ export const K8S_RESOURCE_KINDS = new Set([
   'validatingadmissionpolicies', 'validatingadmissionpolicybindings',
   'serviceaccounts', 'clusterroles', 'roles', 'clusterrolebindings', 'rolebindings',
   'certificatesigningrequests',
+  'resourceclaims', 'resourceclaimtemplates', 'deviceclasses', 'resourceslices',
 ])
 
 export function resolveCreateNamespace(selectedNs: string[] | null, isClusterScoped: boolean): string {
@@ -136,6 +141,7 @@ export const DEFAULT_HIDDEN: Partial<Record<string, string[]>> = {
   ingresses:              ['tls'],
   persistentvolumeclaims: ['volume'],
   horizontalpodautoscalers: ['metrics'],
+  services: ['trafficDistribution'],
 }
 
 export function getInitialHiddenCols(resource: string): Set<string> {
@@ -209,11 +215,12 @@ export const COLUMNS: Record<string, ColDef[]> = {
     { key: 'lastRun',    label: 'Last Run',   mono: true },
   ],
   services: [
-    { key: 'namespace',   label: 'Namespace',    mono: true },
-    { key: 'type',        label: 'Type' },
-    { key: 'clusterIP',   label: 'Cluster IP',   mono: true },
-    { key: 'externalIP',  label: 'External IP',  mono: true },
-    { key: 'ports',       label: 'Ports',        mono: true },
+    { key: 'namespace',            label: 'Namespace',             mono: true },
+    { key: 'type',                 label: 'Type' },
+    { key: 'clusterIP',            label: 'Cluster IP',            mono: true },
+    { key: 'externalIP',           label: 'External IP',           mono: true },
+    { key: 'ports',                label: 'Ports',                 mono: true },
+    { key: 'trafficDistribution',  label: 'Traffic Distribution',  mono: true },
   ],
   ingresses: [
     { key: 'namespace', label: 'Namespace', mono: true },
@@ -384,5 +391,21 @@ export const COLUMNS: Record<string, ColDef[]> = {
   validatingadmissionpolicybindings: [
     { key: 'policyName',        label: 'Policy',  mono: true },
     { key: 'validationActions', label: 'Actions', mono: true },
+  ],
+  resourceclaims: [
+    { key: 'namespace',   label: 'Namespace',    mono: true },
+    { key: 'state',       label: 'State' },
+    { key: 'reservedFor', label: 'Reserved For', mono: true },
+  ],
+  resourceclaimtemplates: [
+    { key: 'namespace', label: 'Namespace', mono: true },
+  ],
+  deviceclasses: [
+    { key: 'selectors', label: 'Selectors', mono: true },
+  ],
+  resourceslices: [
+    { key: 'node',    label: 'Node',    mono: true },
+    { key: 'driver',  label: 'Driver',  mono: true },
+    { key: 'devices', label: 'Devices', mono: true },
   ],
 }

@@ -341,6 +341,17 @@ export function ContainerCard({ c, statuses, init, pvcByVolume, sources, onExec,
   const cpuReq = raw(req.cpu);  const cpuLim = raw(lim.cpu)
   const memReq = raw(req.memory); const memLim = raw(lim.memory)
 
+  const containerRestart = raw(cont.restartPolicy)
+  const restartRules = arr(cont.restartPolicyRules).map(rule => {
+    const r = rec(rule)
+    const action = raw(r.action) || 'Restart'
+    const exit = rec(r.exitCodes)
+    const op = raw(exit.operator)
+    const values = arr(exit.values).map(String).join(',')
+    if (op && values) return `${action} when exit ${op} [${values}]`
+    return action
+  }).filter(Boolean)
+
   useEffect(() => {
     if (!focusEnv || !sources.loaded) return
     let cancelAnim: (() => void) | undefined
@@ -379,6 +390,18 @@ export function ContainerCard({ c, statuses, init, pvcByVolume, sources, onExec,
         {ports.length > 0 && <div className="ip-container-row"><span className="ip-container-key">Ports</span><div className="ip-prop-field ip-prop-scroll"><span className="ip-container-val">{ports.join(', ')}</span></div></div>}
         {(cpuReq || cpuLim) && <div className="ip-container-row"><span className="ip-container-key">CPU</span><div className="ip-prop-field ip-prop-scroll"><span className="ip-container-val">{cpuReq || '—'} → {cpuLim || '—'}</span></div></div>}
         {(memReq || memLim) && <div className="ip-container-row"><span className="ip-container-key">Memory</span><div className="ip-prop-field ip-prop-scroll"><span className="ip-container-val">{memReq || '—'} → {memLim || '—'}</span></div></div>}
+        {containerRestart && (
+          <div className="ip-container-row">
+            <span className="ip-container-key">Restart</span>
+            <div className="ip-prop-field ip-prop-scroll"><span className="ip-container-val">{containerRestart}</span></div>
+          </div>
+        )}
+        {restartRules.length > 0 && (
+          <div className="ip-container-row">
+            <span className="ip-container-key">Restart rules</span>
+            <div className="ip-prop-field ip-prop-scroll"><span className="ip-container-val">{restartRules.join('\n')}</span></div>
+          </div>
+        )}
         {pvcMounts.length > 0 && (
           <div className="ip-container-row">
             <span className="ip-container-key">PVC</span>

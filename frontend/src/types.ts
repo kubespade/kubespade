@@ -182,6 +182,8 @@ export interface ArgoTreeNode {
 
 export interface ArgoTreeResult {
   available: boolean
+  /** "cluster" (live ownerRefs) or "argocd-server" */
+  source?: string
   reason?: string
   nodes: ArgoTreeNode[]
 }

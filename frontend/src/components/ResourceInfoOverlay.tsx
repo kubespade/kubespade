@@ -13,6 +13,7 @@ import { ResourceInfoPanel } from './ResourceInfoPanel'
 import type { InfoTarget } from './ResourceInfoPanel'
 import { RolloutHistoryDialog } from './RolloutHistoryDialog'
 import { ScaleDialog } from './ScaleDialog'
+import { ResizePodDialog, type ContainerResourceDraft } from './ResizePodDialog'
 import { YamlPanel } from './YamlPanel'
 import type { ResourceRef } from './YamlPanel'
 import {
@@ -44,6 +45,9 @@ export function ResourceInfoOverlay({ profile, target, onClose }: Props) {
 
   const [restartTarget, setRestartTarget] = useState<{ name: string; ns?: string } | null>(null)
   const [evictTarget, setEvictTarget] = useState<{ name: string; ns?: string } | null>(null)
+  const [resizeTarget, setResizeTarget] = useState<{ name: string; ns?: string } | null>(null)
+  const [resizeLoading, setResizeLoading] = useState(false)
+  const [resizeError, setResizeError] = useState('')
   const [suspendTarget, setSuspendTarget] = useState<{ name: string; ns?: string; resume: boolean } | null>(null)
   const [triggerTarget, setTriggerTarget] = useState<{ name: string; ns?: string } | null>(null)
   const [pauseTarget, setPauseTarget] = useState<{ name: string; ns?: string; resume: boolean } | null>(null)
@@ -141,6 +145,37 @@ export function ResourceInfoOverlay({ profile, target, onClose }: Props) {
     }
   }
 
+  async function handleResize(containers: ContainerResourceDraft[]): Promise<boolean> {
+    if (!resizeTarget) return false
+    setResizeLoading(true)
+    setResizeError('')
+    try {
+      await api.resizePod(
+        profile,
+        resizeTarget.name,
+        containers.map(c => ({
+          name: c.name,
+          cpuRequest: c.cpuRequest || undefined,
+          cpuLimit: c.cpuLimit || undefined,
+          memoryRequest: c.memoryRequest || undefined,
+          memoryLimit: c.memoryLimit || undefined,
+          clearCpuRequest: !c.cpuRequest,
+          clearCpuLimit: !c.cpuLimit,
+          clearMemoryRequest: !c.memoryRequest,
+          clearMemoryLimit: !c.memoryLimit,
+        })),
+        resizeTarget.ns,
+      )
+      setResizeTarget(null)
+      return true
+    } catch (e) {
+      setResizeError(e instanceof Error ? e.message : 'Resize failed')
+      return false
+    } finally {
+      setResizeLoading(false)
+    }
+  }
+
   async function handlePortForward(localPort: number, remotePort: number, openInBrowser: boolean, schemeChoice: 'http' | 'https' | 'auto' = 'auto'): Promise<boolean> {
     if (!pfTarget) return false
     setPfLoading(true)
@@ -200,6 +235,8 @@ export function ResourceInfoOverlay({ profile, target, onClose }: Props) {
     setPfTarget,
     setRestartTarget,
     setEvictTarget,
+    setResizeTarget,
+    setResizeError,
     setScaleTarget,
     setScaleError,
     setTriggerTarget,
@@ -429,6 +466,20 @@ export function ResourceInfoOverlay({ profile, target, onClose }: Props) {
           onCancel={() => { setScaleTarget(null); setScaleError(''); finishAfterDialog() }}
           error={scaleError}
           loading={scaleLoading}
+        />
+      )}
+
+      {resizeTarget && (
+        <ResizePodDialog
+          profile={profile}
+          podName={resizeTarget.name}
+          namespace={resizeTarget.ns}
+          onConfirm={async (containers) => {
+            if (await handleResize(containers)) finishAfterDialog()
+          }}
+          onCancel={() => { setResizeTarget(null); setResizeError(''); finishAfterDialog() }}
+          error={resizeError}
+          loading={resizeLoading}
         />
       )}
 

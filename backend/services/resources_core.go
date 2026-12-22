@@ -143,15 +143,20 @@ func listServices(ctx context.Context, client *kubernetes.Clientset, namespace s
 		if portsStr == "" {
 			portsStr = "<none>"
 		}
+		trafficDist := ""
+		if svc.Spec.TrafficDistribution != nil {
+			trafficDist = *svc.Spec.TrafficDistribution
+		}
 		items = append(items, ResourceRow{
 			Name:      svc.Name,
 			Namespace: svc.Namespace,
 			Age:       svc.CreationTimestamp.Unix(),
 			Fields: map[string]string{
-				"type":       string(svc.Spec.Type),
-				"clusterIP":  svc.Spec.ClusterIP,
-				"externalIP": externalIP,
-				"ports":      portsStr,
+				"type":                string(svc.Spec.Type),
+				"clusterIP":           svc.Spec.ClusterIP,
+				"externalIP":          externalIP,
+				"ports":               portsStr,
+				"trafficDistribution": trafficDist,
 			},
 		})
 	}

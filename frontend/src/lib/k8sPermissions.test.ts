@@ -34,7 +34,7 @@ describe('buildPermissionChecks', () => {
 
   it('adds pod subresource checks', () => {
     const ids = buildPermissionChecks('pods', 'ns1').map(c => c.id)
-    expect(ids).toEqual(['create', 'delete', 'update', 'patch', 'logs', 'exec', 'portForward', 'evict'])
+    expect(ids).toEqual(['create', 'delete', 'update', 'patch', 'logs', 'exec', 'portForward', 'evict', 'resize'])
   })
 
   it('maps services portForward to pods portforward subresource', () => {

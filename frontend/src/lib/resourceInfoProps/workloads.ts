@@ -334,14 +334,20 @@ export function hpaProps(spec: Record<string, unknown>, status: Record<string, u
     metricChips.push({ text: `${hpaMetricName(c)}: ${hpaMetricCurrent(c)}`, color: 'muted' })
   }
 
-  return [
+  const behavior = rec(spec.behavior)
+  const scaleUpTol = raw(rec(behavior.scaleUp).tolerance)
+  const scaleDownTol = raw(rec(behavior.scaleDown).tolerance)
+
+  return props(
     row('Target', `${raw(ref.kind)} / ${raw(ref.name)}`),
     row('Min Replicas', raw(spec.minReplicas) || '1'),
     row('Max Replicas', raw(spec.maxReplicas) || '—'),
     row('Current Replicas', raw(status.currentReplicas) || '0'),
     row('Desired Replicas', raw(status.desiredReplicas) || '0'),
+    scaleUpTol ? row('Scale Up Tolerance', scaleUpTol) : null,
+    scaleDownTol ? row('Scale Down Tolerance', scaleDownTol) : null,
     metricChips.length > 0
       ? chips('Metrics', metricChips, true)
       : row('Metrics', '—', 'muted'),
-  ]
+  )
 }

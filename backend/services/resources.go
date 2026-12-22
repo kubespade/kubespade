@@ -131,6 +131,14 @@ func listByKind(ctx context.Context, client *kubernetes.Clientset, kind, namespa
 		return listValidatingAdmissionPolicies(ctx, client, namespace)
 	case "validatingadmissionpolicybindings":
 		return listValidatingAdmissionPolicyBindings(ctx, client, namespace)
+	case "resourceclaims":
+		return listResourceClaims(ctx, client, namespace)
+	case "resourceclaimtemplates":
+		return listResourceClaimTemplates(ctx, client, namespace)
+	case "deviceclasses":
+		return listDeviceClasses(ctx, client, namespace)
+	case "resourceslices":
+		return listResourceSlices(ctx, client, namespace)
 	default:
 		return nil, fmt.Errorf("unknown resource kind: %s", kind)
 	}

@@ -242,6 +242,34 @@ export function pvcVolumeMap(spec: Record<string, unknown>): Map<string, string>
   return names
 }
 
+/** One-line summary of a pod volume source (includes image volumes, GA 1.35). */
+export function formatPodVolume(v: unknown): { name: string; summary: string } {
+  const r = rec(v)
+  const name = raw(r.name) || '—'
+  if (r.persistentVolumeClaim) {
+    return { name, summary: `PVC ${raw(rec(r.persistentVolumeClaim).claimName) || '—'}` }
+  }
+  if (r.configMap) return { name, summary: `ConfigMap ${raw(rec(r.configMap).name) || '—'}` }
+  if (r.secret) return { name, summary: `Secret ${raw(rec(r.secret).secretName) || '—'}` }
+  if (r.emptyDir) {
+    const medium = raw(rec(r.emptyDir).medium)
+    return { name, summary: medium ? `emptyDir (${medium})` : 'emptyDir' }
+  }
+  if (r.hostPath) return { name, summary: `hostPath ${raw(rec(r.hostPath).path) || '—'}` }
+  if (r.projected) return { name, summary: 'projected' }
+  if (r.csi) return { name, summary: `CSI ${raw(rec(r.csi).driver) || '—'}` }
+  if (r.nfs) return { name, summary: `NFS ${raw(rec(r.nfs).server)}:${raw(rec(r.nfs).path)}` }
+  if (r.image) {
+    const img = rec(r.image)
+    const ref = raw(img.reference) || '—'
+    const pull = raw(img.pullPolicy)
+    return { name, summary: pull ? `image ${ref} (${pull})` : `image ${ref}` }
+  }
+  // Fall back to first known source key besides "name".
+  const source = Object.keys(r).find(k => k !== 'name')
+  return { name, summary: source || 'volume' }
+}
+
 // ── secret / configmap data helpers ───────────────────────────────────────────
 
 export function decodeSecretValue(b64: string): { text: string; binary: boolean } {

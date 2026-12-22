@@ -423,6 +423,10 @@ export const api = {
       `${profilePath(profile)}/k8s/argo/applications/${encodeURIComponent(namespace)}/${encodeURIComponent(name)}/tree`,
     )
   },
+  /** SSE URL for the live application snapshot (detail + tree) stream. */
+  argoApplicationTreeWatchUrl(profile: string, namespace: string, name: string) {
+    return `${profilePath(profile)}/k8s/argo/applications/${encodeURIComponent(namespace)}/${encodeURIComponent(name)}/tree/watch`
+  },
   refreshArgoApplication(profile: string, namespace: string, name: string) {
     return request<{ ok: boolean }>(
       'POST',
@@ -568,6 +572,30 @@ export const api = {
   scaleWorkload(profile: string, kind: string, name: string, replicas: number, namespace?: string) {
     const qs = namespace ? `?namespace=${encodeURIComponent(namespace)}` : ''
     return request<{ ok: boolean }>('POST', `${profilePath(profile)}/k8s/resources/${kind}/${encodeURIComponent(name)}/scale${qs}`, { replicas })
+  },
+
+  resizePod(
+    profile: string,
+    name: string,
+    containers: Array<{
+      name: string
+      cpuRequest?: string
+      cpuLimit?: string
+      memoryRequest?: string
+      memoryLimit?: string
+      clearCpuRequest?: boolean
+      clearCpuLimit?: boolean
+      clearMemoryRequest?: boolean
+      clearMemoryLimit?: boolean
+    }>,
+    namespace?: string,
+  ) {
+    const qs = namespace ? `?namespace=${encodeURIComponent(namespace)}` : ''
+    return request<{ ok: boolean; status?: string; reason?: string }>(
+      'POST',
+      `${profilePath(profile)}/k8s/resources/pods/${encodeURIComponent(name)}/resize${qs}`,
+      { containers },
+    )
   },
 
   suspendCronJob(profile: string, name: string, namespace?: string) {

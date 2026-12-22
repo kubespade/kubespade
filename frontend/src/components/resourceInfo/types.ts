@@ -13,6 +13,7 @@ export interface ResourceInfoPanelProps {
   onExec?: (container?: string) => void
   onFiles?: (container?: string) => void
   onRestart?: () => void
+  onResize?: () => void
   onScale?: () => void
   onSuspend?: () => void
   onResume?: () => void

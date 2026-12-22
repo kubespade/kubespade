@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ArrowDownFromLine, Ban, Check, CheckCircle2, ChevronsUpDown, CirclePlay, Copy, FolderOpen, History, Lock, LockOpen, LogOut, Pause, Pencil, Play, Plug, RotateCcw, ScrollText, Tags, Terminal, Trash2, Undo2 } from 'lucide-react'
+import { ArrowDownFromLine, Ban, Check, CheckCircle2, ChevronsUpDown, CirclePlay, Copy, FolderOpen, History, Lock, LockOpen, LogOut, Maximize2, Pause, Pencil, Play, Plug, RotateCcw, ScrollText, Tags, Terminal, Trash2, Undo2 } from 'lucide-react'
 import type { PermissionKey, ResourcePermissions } from '../lib/k8sPermissions'
 import { fixedAnchorCenterTop } from '../lib/uiZoom'
 
@@ -12,6 +12,7 @@ interface Props {
   onFiles?: () => void
   onCopy?: () => void
   onRestart?: () => void
+  onResize?: () => void
   onScale?: () => void
   onSuspend?: () => void
   onResume?: () => void
@@ -59,7 +60,7 @@ function tipFor(perms: ResourcePermissions | null | undefined, key: PermissionKe
 }
 
 export function ActionButtons({
-  onEdit, onDelete, onLogs, onExec, onFiles, onCopy, onRestart, onScale, onSuspend, onResume, onPause, onTrigger,
+  onEdit, onDelete, onLogs, onExec, onFiles, onCopy, onRestart, onResize, onScale, onSuspend, onResume, onPause, onTrigger,
   onUndo, onHistory, onApprove, onDeny,
   onPortForward, activePortForward, onStopPortForward, onCordon, onUncordon, onDrain, onTaints, onEvict,
   permissions,
@@ -109,6 +110,7 @@ export function ActionButtons({
         btn('portForward', 'Port Forward', onPortForward, <Plug size={11} />)
       ) : null}
       {onRestart && btn('restart', 'Restart', onRestart, <RotateCcw size={11} />)}
+      {onResize && btn('resize', 'Resize resources', onResize, <Maximize2 size={11} />)}
       {onScale && btn('scale', 'Scale', onScale, <ChevronsUpDown size={11} />)}
       {onTrigger && btn('trigger', 'Trigger now', onTrigger, <CirclePlay size={11} />)}
       {onPause && btn('suspend', 'Pause rollout', onPause, <Pause size={11} />)}

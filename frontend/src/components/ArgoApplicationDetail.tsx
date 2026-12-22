@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { ArrowLeft, History, RefreshCw, RotateCcw, Undo2 } from 'lucide-react'
+import { ArrowLeft, History, List, Network, RefreshCw, RotateCcw, Undo2 } from 'lucide-react'
 import { api } from '../api/client'
 import { ArgoHistoryDialog } from './ArgoHistoryDialog'
+import { ArgoResourceTreeGraph } from './ArgoResourceTreeGraph'
 import {
   ArgoResourceRow,
   argoHealthBadgeClass,
   argoKindShort,
-  argoResourceKey,
   argoSyncBadgeClass,
   type ArgoResourceRowModel,
 } from './ArgoResourceRow'
@@ -16,168 +16,35 @@ import { EmptyState } from './EmptyState'
 import { ErrorReconnectBanner } from './ErrorReconnectBanner'
 import { NameFilterInput, matchesNameQuery } from './NameFilterInput'
 import { useEscapeKey } from '../hooks/useEscapeKey'
+import { useEventSource } from '../hooks/useEventSource'
 import { argoResourceToInfoTarget } from '../lib/argoInfoTarget'
+import {
+  buildArgoFlatPresent,
+  buildArgoTreePresent,
+  flattenArgoTreePresent,
+  isArgoNodeCollapsed,
+  type ArgoTreePresentRow,
+} from '../lib/argoTreePresent'
 import { ResourceInfoOverlay } from './ResourceInfoOverlay'
 import type { InfoTarget } from './ResourceInfoPanel'
 import type {
   ArgoApplicationDetail as ArgoDetail,
-  ArgoResource,
-  ArgoTreeNode,
   ArgoTreeResult,
 } from '../types'
 import { fixedAnchorCenterTop } from '../lib/uiZoom'
-
-const KIND_ORDER = [
-  'Deployment', 'StatefulSet', 'DaemonSet', 'ReplicaSet', 'Pod',
-  'Service', 'Ingress', 'ConfigMap', 'Secret', 'PersistentVolumeClaim',
-  'HorizontalPodAutoscaler', 'ServiceAccount', 'Role', 'RoleBinding',
-  'Certificate', 'ExternalSecret',
-]
 
 const BAD_HEALTH = new Set(['Degraded', 'Missing'])
 
 type ResourceFilter = 'all' | 'drift' | 'unhealthy' | 'prune'
 
-function problemRank(r: ArgoResourceRowModel): number {
-  let n = 0
-  if (r.requiresPrune) n += 40
-  if (r.healthStatus === 'Missing') n += 50
-  if (r.healthStatus === 'Degraded') n += 45
-  if (r.syncStatus === 'OutOfSync') n += 30
-  if (r.healthStatus === 'Progressing') n += 5
-  if (r.healthMsg && /crash|error|fail|backoff|oom/i.test(r.healthMsg)) n += 20
-  return n
-}
-
-function matchesResourceFilter(r: ArgoResourceRowModel, f: ResourceFilter): boolean {
-  if (r.synthetic) return f === 'all'
+function matchesResourceFilter(r: ArgoTreePresentRow, f: ResourceFilter): boolean {
+  if (r.healthyRsGroup) return f === 'all'
+  if (r.synthetic) return true
   if (f === 'all') return true
   if (f === 'drift') return r.syncStatus === 'OutOfSync' || !!r.requiresPrune
   if (f === 'unhealthy') return BAD_HEALTH.has(r.healthStatus) || r.healthStatus === 'Progressing'
   if (f === 'prune') return !!r.requiresPrune
   return true
-}
-
-function buildTreeRows(
-  detail: ArgoDetail,
-  tree: ArgoTreeResult,
-): ArgoResourceRowModel[] {
-  const syncByKey = new Map<string, ArgoResource>()
-  for (const r of detail.resources) {
-    syncByKey.set(argoResourceKey(r.group, r.kind, r.namespace, r.name), r)
-  }
-
-  const byKey = new Map<string, ArgoTreeNode>()
-  const children = new Map<string, string[]>()
-  for (const n of tree.nodes) {
-    const key = argoResourceKey(n.group, n.kind, n.namespace, n.name)
-    byKey.set(key, n)
-    children.set(key, [])
-  }
-  const roots: string[] = []
-  for (const n of tree.nodes) {
-    const key = argoResourceKey(n.group, n.kind, n.namespace, n.name)
-    const parents = (n.parentKeys || []).filter(p => byKey.has(p))
-    if (parents.length === 0) roots.push(key)
-    else children.get(parents[0])!.push(key)
-  }
-
-  const sortKeys = (keys: string[]) => {
-    keys.sort((a, b) => {
-      const na = byKey.get(a)!
-      const nb = byKey.get(b)!
-      const ia = KIND_ORDER.indexOf(na.kind)
-      const ib = KIND_ORDER.indexOf(nb.kind)
-      if (ia !== ib) {
-        if (ia === -1 && ib === -1) {
-          if (na.kind !== nb.kind) return na.kind.localeCompare(nb.kind)
-        } else if (ia === -1) return 1
-        else if (ib === -1) return -1
-        else return ia - ib
-      }
-      return na.name.localeCompare(nb.name)
-    })
-  }
-  sortKeys(roots)
-  for (const kids of children.values()) sortKeys(kids)
-
-  const rows: ArgoResourceRowModel[] = [{
-    key: `app|Application|${detail.namespace}|${detail.name}`,
-    depth: 0,
-    kind: 'Application',
-    name: detail.name,
-    namespace: detail.namespace,
-    syncStatus: detail.syncStatus,
-    healthStatus: detail.healthStatus,
-    synthetic: true,
-  }]
-
-  const walk = (key: string, depth: number) => {
-    const n = byKey.get(key)!
-    const sync = syncByKey.get(key)
-    rows.push({
-      key,
-      depth,
-      group: n.group,
-      version: n.version,
-      kind: n.kind,
-      name: n.name,
-      namespace: n.namespace,
-      syncStatus: sync?.syncStatus || '',
-      healthStatus: n.healthStatus || sync?.healthStatus || '',
-      healthMsg: n.healthMsg || sync?.healthMsg,
-      requiresPrune: sync?.requiresPrune,
-    })
-    for (const child of children.get(key) || []) walk(child, depth + 1)
-  }
-  for (const root of roots) walk(root, 1)
-  return rows
-}
-
-/** Flat mockup-style list from status.resources when resource-tree is unavailable. */
-function buildFlatRows(detail: ArgoDetail): ArgoResourceRowModel[] {
-  const items = detail.resources.map(r => ({
-    key: argoResourceKey(r.group, r.kind, r.namespace, r.name),
-    depth: 1,
-    group: r.group,
-    version: r.version,
-    kind: r.kind,
-    name: r.name,
-    namespace: r.namespace,
-    syncStatus: r.syncStatus || '',
-    healthStatus: r.healthStatus || '',
-    healthMsg: r.healthMsg,
-    requiresPrune: r.requiresPrune,
-  }))
-
-  items.sort((a, b) => {
-    const pr = problemRank(b) - problemRank(a)
-    if (pr !== 0) return pr
-    const ia = KIND_ORDER.indexOf(a.kind)
-    const ib = KIND_ORDER.indexOf(b.kind)
-    if (ia !== ib) {
-      if (ia === -1 && ib === -1) {
-        if (a.kind !== b.kind) return a.kind.localeCompare(b.kind)
-      } else if (ia === -1) return 1
-      else if (ib === -1) return -1
-      else return ia - ib
-    }
-    return a.name.localeCompare(b.name)
-  })
-
-  return [
-    {
-      key: `app|Application|${detail.namespace}|${detail.name}`,
-      depth: 0,
-      kind: 'Application',
-      name: detail.name,
-      namespace: detail.namespace,
-      syncStatus: detail.syncStatus,
-      healthStatus: detail.healthStatus,
-      synthetic: true,
-    },
-    ...items,
-  ]
 }
 
 function shortRepo(url: string): string {
@@ -223,12 +90,18 @@ export function ArgoApplicationDetail({
   const [historyOpen, setHistoryOpen] = useState(false)
   const [syncError, setSyncError] = useState('')
   const [syncing, setSyncing] = useState(false)
+  const [refreshing, setRefreshing] = useState(false)
   const [tip, setTip] = useState<{ text: string; x: number; y: number } | null>(null)
   const [pendingOpenSync, setPendingOpenSync] = useState(initialOpenSync)
   const [resFilter, setResFilter] = useState<ResourceFilter>('all')
   const [nameQuery, setNameQuery] = useState('')
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
   const [infoTarget, setInfoTarget] = useState<InfoTarget | null>(null)
+  const [collapseOverride, setCollapseOverride] = useState<Record<string, boolean>>({})
+  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({})
+  const [view, setView] = useState<'list' | 'graph'>('list')
+  const [graphScale, setGraphScale] = useState(1)
+  const [graphFit, setGraphFit] = useState(0)
 
   useEscapeKey(onBack, !syncOpen && !historyOpen && !infoTarget)
 
@@ -265,8 +138,27 @@ export function ArgoApplicationDetail({
     setInfoTarget(null)
     setSyncOpen(false)
     setHistoryOpen(false)
+    setCollapseOverride({})
+    setExpandedGroups({})
     void load()
   }, [profile, namespace, name])
+
+  // Live updates: subscribe to the watch-driven SSE stream so pod/rollout
+  // changes appear in real time instead of on a polling interval. The backend
+  // watches the Application CR + workload kinds and pushes a combined
+  // { detail, tree } snapshot (debounced) on every cluster change. The initial
+  // load() still paints first; the stream also emits a snapshot on connect.
+  useEventSource(api.argoApplicationTreeWatchUrl(profile, namespace, name), {
+    onMessage: (e) => {
+      try {
+        const msg = JSON.parse(e.data) as { type?: string; detail?: ArgoDetail; tree?: ArgoTreeResult }
+        if (msg.type === 'snapshot') {
+          if (msg.detail) setDetail(msg.detail)
+          if (msg.tree) setTree(msg.tree)
+        }
+      } catch { /* ignore malformed frame */ }
+    },
+  })
 
   function openResource(row: ArgoResourceRowModel) {
     if (row.synthetic) return
@@ -291,61 +183,69 @@ export function ArgoApplicationDetail({
 
   const treeAvailable = !!(tree?.available && tree.nodes.length > 0)
 
-  const allRows = useMemo(() => {
-    if (!detail) return [] as ArgoResourceRowModel[]
-    if (treeAvailable && tree) return buildTreeRows(detail, tree)
-    return buildFlatRows(detail)
+  const bag = useMemo(() => {
+    if (!detail) return null
+    if (treeAvailable && tree) return buildArgoTreePresent(detail, tree)
+    return buildArgoFlatPresent(detail)
   }, [detail, tree, treeAvailable])
 
-  const counts = useMemo(() => {
-    let drift = 0, unhealthy = 0, prune = 0
-    for (const r of allRows) {
-      if (r.synthetic) continue
-      if (r.syncStatus === 'OutOfSync' || r.requiresPrune) drift++
-      if (BAD_HEALTH.has(r.healthStatus) || r.healthStatus === 'Progressing') unhealthy++
-      if (r.requiresPrune) prune++
-    }
-    return { drift, unhealthy, prune, total: allRows.filter(r => !r.synthetic).length }
-  }, [allRows])
+  const flattenOpts = useMemo(() => ({
+    collapseOverride,
+    expandedGroups,
+    nameQuery,
+    matchesName: matchesNameQuery,
+    resFilter: (r: ArgoTreePresentRow) => matchesResourceFilter(r, resFilter),
+  }), [collapseOverride, expandedGroups, nameQuery, resFilter])
 
   const visibleRows = useMemo(() => {
-    return allRows.filter(r => {
-      if (!matchesResourceFilter(r, resFilter)) return false
-      if (!nameQuery.trim()) return true
-      if (r.synthetic) return true
-      return matchesNameQuery(r.name, nameQuery)
-        || matchesNameQuery(r.namespace, nameQuery)
-        || matchesNameQuery(r.kind, nameQuery)
-    })
-  }, [allRows, resFilter, nameQuery])
+    if (!bag) return []
+    return flattenArgoTreePresent(bag, flattenOpts)
+  }, [bag, flattenOpts])
 
-  /** Kind column width = longest visible Kind label (no empty gap after short chips). */
+  const counts = useMemo(() => {
+    if (!bag) return { drift: 0, unhealthy: 0, prune: 0, total: 0 }
+    let drift = 0, unhealthy = 0, prune = 0, total = 0
+    for (const n of bag.byKey.values()) {
+      if (n.synthetic) continue
+      total++
+      if (n.syncStatus === 'OutOfSync' || n.requiresPrune) drift++
+      if (BAD_HEALTH.has(n.healthStatus) || n.healthStatus === 'Progressing') unhealthy++
+      if (n.requiresPrune) prune++
+    }
+    return { drift, unhealthy, prune, total }
+  }, [bag])
+
+  /** Kind column width = longest visible Kind short label. */
   const kindColStyle = useMemo(() => {
-    let max = 8
+    let max = 6
     for (const r of visibleRows) {
       max = Math.max(max, argoKindShort(r.kind).length)
     }
-    return { ['--argo-kind-col' as string]: `calc(${max}ch + 1rem)` }
+    return { ['--argo-kind-col' as string]: `calc(${Math.min(max, 8)}ch + 1.2rem)` }
   }, [visibleRows])
 
   const selected = useMemo(
-    () => (selectedKey ? allRows.find(r => r.key === selectedKey) ?? null : null),
-    [allRows, selectedKey],
+    () => (selectedKey && bag ? bag.byKey.get(selectedKey) ?? null : null),
+    [bag, selectedKey],
   )
 
   useEffect(() => {
-    if (selectedKey && !allRows.some(r => r.key === selectedKey)) {
+    if (selectedKey && bag && !bag.byKey.has(selectedKey)) {
       setSelectedKey(null)
     }
-  }, [allRows, selectedKey])
+  }, [bag, selectedKey])
 
   async function doRefresh() {
+    if (refreshing) return
+    setRefreshing(true)
     setError('')
     try {
       await api.refreshArgoApplication(profile, namespace, name)
       await load()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Refresh failed')
+    } finally {
+      setRefreshing(false)
     }
   }
 
@@ -389,6 +289,15 @@ export function ArgoApplicationDetail({
 
   function toggleFilter(f: ResourceFilter) {
     setResFilter(cur => (cur === f ? 'all' : f))
+  }
+
+  function toggleCollapse(row: ArgoTreePresentRow) {
+    if (row.healthyRsGroup) {
+      setExpandedGroups(g => ({ ...g, [row.key]: !g[row.key] }))
+      return
+    }
+    const currently = isArgoNodeCollapsed(row, flattenOpts)
+    setCollapseOverride(o => ({ ...o, [row.key]: !currently }))
   }
 
   return (
@@ -439,9 +348,17 @@ export function ArgoApplicationDetail({
               {detail.healthStatus && (
                 <span className={`badge ${argoHealthBadgeClass(detail.healthStatus)}`}>{detail.healthStatus}</span>
               )}
+              {refreshing && (
+                <span className="argo-refreshing"><span className="argo-refreshing-dot" />Refreshing…</span>
+              )}
             </div>
             <div className="argo-detail-hd-actions">
-              {tipBtn('Refresh', () => { void doRefresh() }, <RotateCcw size={14} />)}
+              {tipBtn(
+                refreshing ? 'Refreshing…' : 'Refresh',
+                () => { void doRefresh() },
+                <RotateCcw size={14} />,
+                refreshing ? ' is-refreshing' : '',
+              )}
               {tipBtn(
                 prevHistory
                   ? `Rollback / History (${prevHistory.revision.slice(0, 7)})`
@@ -473,6 +390,26 @@ export function ArgoApplicationDetail({
               <div className="argo-detail-tree-title">
                 {treeAvailable ? 'Resource tree' : 'Resources'}
                 <span className="argo-detail-tree-count">{counts.total}</span>
+              </div>
+              <div className="argo-detail-view-toggle" role="group" aria-label="Tree view">
+                <button
+                  type="button"
+                  className={`argo-view-btn${view === 'list' ? ' sel' : ''}`}
+                  onClick={() => setView('list')}
+                  aria-label="List view"
+                  aria-pressed={view === 'list'}
+                >
+                  <List size={13} />
+                </button>
+                <button
+                  type="button"
+                  className={`argo-view-btn${view === 'graph' ? ' sel' : ''}`}
+                  onClick={() => setView('graph')}
+                  aria-label="Graph view"
+                  aria-pressed={view === 'graph'}
+                >
+                  <Network size={13} />
+                </button>
               </div>
               <div className="argo-detail-tree-tools">
                 <NameFilterInput
@@ -516,18 +453,37 @@ export function ArgoApplicationDetail({
                     Prune {counts.prune}
                   </button>
                 </div>
+                {view === 'graph' && (
+                  <div className="argo-graph-zoomctl">
+                    <button type="button" onClick={() => setGraphScale(s => Math.min(2, Math.max(0.35, s - 0.15)))} aria-label="Zoom out">−</button>
+                    <span className="argo-graph-zoom">{Math.round(graphScale * 100)}%</span>
+                    <button type="button" onClick={() => setGraphScale(s => Math.min(2, Math.max(0.35, s + 0.15)))} aria-label="Zoom in">+</button>
+                    <button type="button" onClick={() => { setGraphScale(1); setGraphFit(n => n + 1) }} aria-label="Reset view" title="Reset view">⤢</button>
+                  </div>
+                )}
               </div>
             </div>
 
+            {treeAvailable && tree?.source === 'cluster' && (
+              <div className="argo-detail-tree-note">
+                Tree from live cluster (pods via owner references).
+                {onOpenApplication ? ' Click an Application to open it.' : ''}
+              </div>
+            )}
+            {treeAvailable && tree?.source === 'argocd-server' && (
+              <div className="argo-detail-tree-note">
+                Tree from Argo CD server.
+                {onOpenApplication ? ' Click an Application to open it.' : ''}
+              </div>
+            )}
             {!treeAvailable && (
               <div className="argo-detail-tree-note">
                 Showing Application status resources (problems first).
-                {tree?.reason ? ` Ownership tree unavailable: ${tree.reason}` : ''}
                 {onOpenApplication ? ' Click an Application to open it.' : ''}
               </div>
             )}
 
-            {allRows.length <= 1 && (
+            {counts.total === 0 && (
               <EmptyState
                 compact
                 title="No resources reported"
@@ -535,7 +491,7 @@ export function ArgoApplicationDetail({
               />
             )}
 
-            {allRows.length > 1 && visibleRows.length === 0 && (
+            {counts.total > 0 && visibleRows.length === 0 && (
               <EmptyState
                 compact
                 title="No resources match"
@@ -543,23 +499,44 @@ export function ArgoApplicationDetail({
               />
             )}
 
-            {visibleRows.length > 0 && (
-              <div className="argo-detail-tree-rows" style={kindColStyle}>
+            {view === 'list' && visibleRows.length > 0 && (
+              <div className="argo-detail-tree-rows" style={kindColStyle} role="tree">
                 {visibleRows.map(row => {
+                  const isGroup = !!row.healthyRsGroup
                   const isChildApp = row.kind === 'Application' && !row.synthetic && !!onOpenApplication
-                  const canOpenInfo = !row.synthetic && row.kind !== 'Application' && row.healthStatus !== 'Missing'
+                  const canOpenInfo = !row.synthetic && !isGroup && row.kind !== 'Application' && row.healthStatus !== 'Missing'
+                  const hasChildren = (row.childKeys?.length || 0) > 0
+                  const collapsed = isArgoNodeCollapsed(row, flattenOpts)
                   return (
                     <ArgoResourceRow
                       key={row.key}
                       row={row}
+                      connector={row.connector}
                       selected={selectedKey === row.key}
                       openable={isChildApp || canOpenInfo}
+                      hasChildren={hasChildren}
+                      collapsed={collapsed}
+                      groupChip={isGroup}
+                      onToggleCollapse={() => toggleCollapse(row)}
                       onSelect={() => openResource(row)}
                       onOpen={() => openResource(row)}
                     />
                   )
                 })}
               </div>
+            )}
+
+            {view === 'graph' && counts.total > 0 && bag && (
+              <ArgoResourceTreeGraph
+                bag={bag}
+                isCollapsed={row => isArgoNodeCollapsed(row, flattenOpts)}
+                selectedKey={selectedKey}
+                onSelect={openResource}
+                onToggleCollapse={toggleCollapse}
+                scale={graphScale}
+                onScaleChange={setGraphScale}
+                fitNonce={graphFit}
+              />
             )}
 
             {selected && !selected.synthetic && selected.healthStatus === 'Missing' && !infoTarget && (

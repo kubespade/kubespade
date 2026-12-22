@@ -25,14 +25,27 @@ func WatchResources(ctx context.Context, k8sCfg *rest.Config, kind, namespace st
 		return nil
 	}
 
+	ticker := time.NewTicker(30 * time.Second)
+	defer ticker.Stop()
+
 	watcher, err := startResourceWatcher(ctx, client, kind, namespace)
 	if err != nil {
+		// DRA (and similar) may be absent — keep empty list via ticker, no hard fail.
+		if isDRAAPIMissing(err) {
+			for {
+				select {
+				case <-ctx.Done():
+					return nil
+				case <-ticker.C:
+					if !pushResourceList(ctx, client, kind, namespace, send) {
+						return nil
+					}
+				}
+			}
+		}
 		return fmt.Errorf("watch %s: %w", kind, err)
 	}
 	defer watcher.Stop()
-
-	ticker := time.NewTicker(30 * time.Second)
-	defer ticker.Stop()
 
 	for {
 		select {
@@ -170,6 +183,14 @@ func startResourceWatcher(ctx context.Context, client *kubernetes.Clientset, kin
 		return client.AdmissionregistrationV1().ValidatingAdmissionPolicies().Watch(ctx, opts)
 	case "validatingadmissionpolicybindings":
 		return client.AdmissionregistrationV1().ValidatingAdmissionPolicyBindings().Watch(ctx, opts)
+	case "resourceclaims":
+		return client.ResourceV1().ResourceClaims(namespace).Watch(ctx, opts)
+	case "resourceclaimtemplates":
+		return client.ResourceV1().ResourceClaimTemplates(namespace).Watch(ctx, opts)
+	case "deviceclasses":
+		return client.ResourceV1().DeviceClasses().Watch(ctx, opts)
+	case "resourceslices":
+		return client.ResourceV1().ResourceSlices().Watch(ctx, opts)
 	default:
 		return nil, fmt.Errorf("unknown resource kind: %s", kind)
 	}

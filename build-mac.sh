@@ -287,8 +287,9 @@ DMG=$(find "$ROOT/dist-electron" -maxdepth 2 -name "*.dmg" -exec stat -f '%m %N'
 if [[ -n "$DMG" && -n "$APP" ]]; then
   echo "    Repacking DMG with signed app + volume icon…"
   STAGE=$(mktemp -d)
-  # macOS mktemp requires the X's at the end of the template; rw-XXXXXX.dmg is literal.
-  RW_DMG=$(mktemp "$ROOT/dist-electron/rw.XXXXXX")
+  # Create the RW image under /tmp — writing next to dist-electron/*.dmg can hit
+  # "Resource busy" when Finder/IDE still has the previous DMG open.
+  RW_DMG=$(mktemp "${TMPDIR:-/tmp}/kubespade-rw.XXXXXX")
   mv "$RW_DMG" "$RW_DMG.dmg"
   RW_DMG="$RW_DMG.dmg"
   FINAL_TMP="${DMG%.dmg}-signed.dmg"
@@ -300,19 +301,35 @@ if [[ -n "$DMG" && -n "$APP" ]]; then
 
   # A stale volume of the same name would make hdiutil mount at
   # "/Volumes/<name> 1" and send the AppleScript below to the wrong disk.
-  while [[ -d "/Volumes/$VOLNAME" ]]; do
-    echo "    Ejecting stale /Volumes/$VOLNAME …"
-    hdiutil detach "/Volumes/$VOLNAME" -force >/dev/null 2>&1 || break
+  for stale in "/Volumes/$VOLNAME" "/Volumes/$VOLNAME 1" "/Volumes/$VOLNAME 2"; do
+    if [[ -d "$stale" ]]; then
+      echo "    Ejecting stale $stale …"
+      hdiutil detach "$stale" -force >/dev/null 2>&1 || true
+    fi
   done
 
   cp -R "$APP" "$STAGE/"
   # electron-builder's Applications shortcut is lost when we repack — restore it.
   ln -s /Applications "$STAGE/Applications"
 
-  hdiutil create -volname "$VOLNAME" \
-    -srcfolder "$STAGE" \
-    -ov -format UDRW \
-    "$RW_DMG" >/dev/null
+  # hdiutil create is flaky under load ("Resource busy") — retry a few times.
+  CREATE_OK=0
+  for attempt in 1 2 3 4 5; do
+    if hdiutil create -volname "$VOLNAME" \
+      -srcfolder "$STAGE" \
+      -ov -format UDRW \
+      "$RW_DMG" >/dev/null; then
+      CREATE_OK=1
+      break
+    fi
+    echo "    WARN: hdiutil create failed (attempt $attempt) — retrying…"
+    sleep 2
+  done
+  if [[ "$CREATE_OK" != "1" ]]; then
+    echo "    ERROR: hdiutil create failed after retries (close any open KubeSpade .dmg in Finder/IDE and retry)" >&2
+    rm -rf "$STAGE" "$RW_DMG"
+    exit 1
+  fi
 
   ATTACH_OUT=$(hdiutil attach -readwrite -noverify -noautoopen "$RW_DMG")
   MOUNT=$(echo "$ATTACH_OUT" | grep -E '/Volumes/' | tail -1 | sed -E 's/.*(\/Volumes\/.*)$/\1/')

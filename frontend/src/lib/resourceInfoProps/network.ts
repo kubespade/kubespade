@@ -46,6 +46,8 @@ export function serviceProps(spec: Record<string, unknown>, status: Record<strin
       ? row('External Traffic', raw(spec.externalTrafficPolicy)) : null,
     raw(spec.internalTrafficPolicy) && raw(spec.internalTrafficPolicy) !== 'Cluster'
       ? row('Internal Traffic', raw(spec.internalTrafficPolicy)) : null,
+    raw(spec.trafficDistribution)
+      ? row('Traffic Distribution', raw(spec.trafficDistribution)) : null,
     spec.publishNotReadyAddresses === true ? row('Publish Not Ready', 'True') : null,
     spec.allocateLoadBalancerNodePorts === false ? row('Allocate Node Ports', 'False') : null,
     Object.keys(rec(spec.selector)).length > 0 ? labels('Selector', rec(spec.selector) as Record<string, string>) : null,

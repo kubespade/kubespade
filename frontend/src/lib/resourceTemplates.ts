@@ -48,6 +48,10 @@ const KIND_META: Record<string, { apiVersion: string; kind: string }> = {
   prioritylevelconfigurations: { apiVersion: 'flowcontrol.apiserver.k8s.io/v1', kind: 'PriorityLevelConfiguration' },
   validatingadmissionpolicies: { apiVersion: 'admissionregistration.k8s.io/v1', kind: 'ValidatingAdmissionPolicy' },
   validatingadmissionpolicybindings: { apiVersion: 'admissionregistration.k8s.io/v1', kind: 'ValidatingAdmissionPolicyBinding' },
+  resourceclaims: { apiVersion: 'resource.k8s.io/v1', kind: 'ResourceClaim' },
+  resourceclaimtemplates: { apiVersion: 'resource.k8s.io/v1', kind: 'ResourceClaimTemplate' },
+  deviceclasses: { apiVersion: 'resource.k8s.io/v1', kind: 'DeviceClass' },
+  resourceslices: { apiVersion: 'resource.k8s.io/v1', kind: 'ResourceSlice' },
 }
 
 const SPEC_TEMPLATES: Partial<Record<string, string>> = {

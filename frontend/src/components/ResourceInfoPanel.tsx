@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useEscapeKey } from '../hooks/useEscapeKey'
 import { createPortal } from 'react-dom'
-import { ArrowDownFromLine, Ban, Check, CheckCircle2, ChevronsUpDown, CirclePlay, Copy, ExternalLink, FolderOpen, History, Lock, LockOpen, LogOut, Pause, Pencil, Play, Plug, RotateCcw, ScrollText, Tags, Terminal, Trash2, Undo2, X } from 'lucide-react'
+import { ArrowDownFromLine, Ban, Check, CheckCircle2, ChevronsUpDown, CirclePlay, Copy, ExternalLink, FolderOpen, History, Lock, LockOpen, LogOut, Maximize2, Pause, Pencil, Play, Plug, RotateCcw, ScrollText, Tags, Terminal, Trash2, Undo2, X } from 'lucide-react'
 import { api } from '../api/client'
 import type { ResourceEvent } from '../api/client'
 import { useResourcePermissions } from '../hooks/useResourcePermissions'
@@ -9,6 +9,7 @@ import type { PermissionKey } from '../lib/k8sPermissions'
 import { useNow } from '../hooks/useNow'
 import {
   arr,
+  formatPodVolume,
   getProperties,
   podTemplateSpec,
   raw,
@@ -30,7 +31,7 @@ import type { InfoTarget, ResourceInfoPanelProps } from './resourceInfo/types'
 export type { InfoTarget }
 
 export function ResourceInfoPanel({
-  profile, target, onEdit, onClose, onDelete, onCopy, onLogs, onExec, onFiles, onRestart, onScale,
+  profile, target, onEdit, onClose, onDelete, onCopy, onLogs, onExec, onFiles, onRestart, onResize, onScale,
   onSuspend, onResume, onPause, onTrigger, onUndo, onHistory, onApprove, onDeny, onPortForward,
   activePortForward, onStopPortForward, onCordon, onUncordon, onDrain, onTaints, onEvict,
   onOpenInPods, aboveActionLog = false,
@@ -163,6 +164,7 @@ export function ResourceInfoPanel({
               ipBtn('portForward', 'Port Forward', () => onPortForward(getSuggestedPorts()), <Plug size={12} />)
             ) : null}
             {onRestart && ipBtn('restart', 'Restart', onRestart, <RotateCcw size={12} />)}
+            {onResize && ipBtn('resize', 'Resize resources', onResize, <Maximize2 size={12} />)}
             {onScale && ipBtn('scale', 'Scale', onScale, <ChevronsUpDown size={12} />)}
             {onTrigger && ipBtn('trigger', 'Trigger now', onTrigger, <CirclePlay size={12} />)}
             {onPause && ipBtn('suspend', 'Pause rollout', onPause, <Pause size={12} />)}
@@ -242,24 +244,39 @@ export function ResourceInfoPanel({
                 const podSpec = podTemplateSpec(target.kind, rec(detail.spec))
                 if (!podSpec) return null
                 const n = arr(podSpec.containers).length + arr(podSpec.initContainers).length + arr(podSpec.ephemeralContainers).length
-                if (n === 0) return null
+                const volumes = arr(podSpec.volumes).map(formatPodVolume)
                 const focusEnv = target.kind === 'pods' ? target.focusEnvContainer : undefined
                 return (
-                  <Section
-                    key={focusEnv ? `containers-env-${focusEnv}` : 'containers'}
-                    title="Containers"
-                    count={n}
-                    defaultOpen
-                  >
-                    <ContainersSection
-                      spec={podSpec}
-                      status={target.kind === 'pods' ? rec(detail.status) : {}}
-                      profile={profile}
-                      namespace={target.namespace}
-                      onExec={target.kind === 'pods' ? onExec : undefined}
-                      focusEnvContainer={focusEnv}
-                    />
-                  </Section>
+                  <>
+                    {n > 0 && (
+                      <Section
+                        key={focusEnv ? `containers-env-${focusEnv}` : 'containers'}
+                        title="Containers"
+                        count={n}
+                        defaultOpen
+                      >
+                        <ContainersSection
+                          spec={podSpec}
+                          status={target.kind === 'pods' ? rec(detail.status) : {}}
+                          profile={profile}
+                          namespace={target.namespace}
+                          onExec={target.kind === 'pods' ? onExec : undefined}
+                          focusEnvContainer={focusEnv}
+                        />
+                      </Section>
+                    )}
+                    {volumes.length > 0 && (
+                      <Section title="Volumes" count={volumes.length}>
+                        <PropTable
+                          props={volumes.map(v => ({
+                            t: 'row' as const,
+                            label: v.name,
+                            text: v.summary,
+                          }))}
+                        />
+                      </Section>
+                    )}
+                  </>
                 )
               })()}
 

@@ -2,7 +2,7 @@ import { CLUSTER_SCOPED_KINDS } from './resourceKinds'
 
 export type PermissionKey =
   | 'create' | 'edit' | 'delete'
-  | 'logs' | 'exec' | 'portForward' | 'evict'
+  | 'logs' | 'exec' | 'portForward' | 'evict' | 'resize'
   | 'restart' | 'scale'
   | 'suspend' | 'trigger' | 'undo'
   | 'approve' | 'deny'
@@ -48,6 +48,7 @@ export function buildPermissionChecks(kind: string, namespace?: string): AccessC
       { id: 'exec', verb: 'create', kind, namespace: ns, subresource: 'exec' },
       { id: 'portForward', verb: 'create', kind, namespace: ns, subresource: 'portforward' },
       { id: 'evict', verb: 'create', kind, namespace: ns, subresource: 'eviction' },
+      { id: 'resize', verb: 'update', kind, namespace: ns, subresource: 'resize' },
     )
   }
 
@@ -92,6 +93,7 @@ export function combinePermissionResults(raw: Record<string, boolean>): Resource
     exec: raw.exec,
     portForward: raw.portForward,
     evict: raw.evict,
+    resize: raw.resize ?? edit,
     restart: edit,
     scale: edit,
     suspend: edit,

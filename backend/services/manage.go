@@ -77,6 +77,11 @@ var resourceRegistry = []ResourceKind{
 	{"prioritylevelconfigurations", "PriorityLevelConfiguration", schema.GroupVersionResource{Group: "flowcontrol.apiserver.k8s.io", Version: "v1", Resource: "prioritylevelconfigurations"}, true},
 	{"validatingadmissionpolicies", "ValidatingAdmissionPolicy", schema.GroupVersionResource{Group: "admissionregistration.k8s.io", Version: "v1", Resource: "validatingadmissionpolicies"}, true},
 	{"validatingadmissionpolicybindings", "ValidatingAdmissionPolicyBinding", schema.GroupVersionResource{Group: "admissionregistration.k8s.io", Version: "v1", Resource: "validatingadmissionpolicybindings"}, true},
+	// DRA (resource.k8s.io/v1, GA 1.34). Absent on older clusters — listers return empty.
+	{"resourceclaims", "ResourceClaim", schema.GroupVersionResource{Group: "resource.k8s.io", Version: "v1", Resource: "resourceclaims"}, false},
+	{"resourceclaimtemplates", "ResourceClaimTemplate", schema.GroupVersionResource{Group: "resource.k8s.io", Version: "v1", Resource: "resourceclaimtemplates"}, false},
+	{"deviceclasses", "DeviceClass", schema.GroupVersionResource{Group: "resource.k8s.io", Version: "v1", Resource: "deviceclasses"}, true},
+	{"resourceslices", "ResourceSlice", schema.GroupVersionResource{Group: "resource.k8s.io", Version: "v1", Resource: "resourceslices"}, true},
 }
 
 // Lookup maps derived from resourceRegistry. Do not edit directly — add entries

@@ -108,6 +108,32 @@ export function WorkbenchDock({
     localStorage.setItem(DOCK_HEIGHT_KEY, String(dockHeightPct))
   }, [dockHeightPct])
 
+  // Reserve bottom space in .app-main so tables/lists stay scrollable above the fixed dock.
+  // Padding % is width-relative in CSS — set px from the shell height instead.
+  useEffect(() => {
+    const HEADER_MINIMIZED_PX = 38
+    function syncContentInset() {
+      if (tabs.length === 0) {
+        document.documentElement.style.setProperty('--workbench-content-inset', '0px')
+        return
+      }
+      if (minimized) {
+        document.documentElement.style.setProperty('--workbench-content-inset', `${HEADER_MINIMIZED_PX}px`)
+        return
+      }
+      const shell = document.querySelector('.app-shell')
+      const base = shell instanceof HTMLElement ? shell.clientHeight : Math.round(window.innerHeight)
+      const px = Math.max(0, Math.round(base * (dockHeightPct / 100)))
+      document.documentElement.style.setProperty('--workbench-content-inset', `${px}px`)
+    }
+    syncContentInset()
+    window.addEventListener('resize', syncContentInset)
+    return () => {
+      window.removeEventListener('resize', syncContentInset)
+      document.documentElement.style.setProperty('--workbench-content-inset', '0px')
+    }
+  }, [tabs.length, minimized, dockHeightPct])
+
   useWorkbenchRequest(execRequest, req => {
     const id = `e${req.seq}`
     setTabs(prev => [...prev, {

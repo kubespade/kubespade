@@ -77,6 +77,8 @@ export type ResourceActionSetters = {
   setPfTarget: (t: PortForwardTarget | null) => void
   setRestartTarget: (t: { name: string; ns?: string } | null) => void
   setEvictTarget: (t: { name: string; ns?: string } | null) => void
+  setResizeTarget: (t: { name: string; ns?: string } | null) => void
+  setResizeError: (v: string) => void
   setScaleTarget: (t: { name: string; ns?: string; current: number } | null) => void
   setScaleError: (v: string) => void
   setTriggerTarget: (t: { name: string; ns?: string } | null) => void
@@ -103,6 +105,7 @@ type ResourceSharedActionHandlers = Pick<
   | 'onStopPortForward'
   | 'onRestart'
   | 'onEvict'
+  | 'onResize'
   | 'onScale'
   | 'onTrigger'
   | 'onSuspend'
@@ -240,6 +243,14 @@ function buildSharedResourceActions({
     ? () => setters.setEvictTarget({ name, ns })
     : undefined
 
+  const onResize = resource === 'pods'
+    ? () => {
+        setters.setResizeError('')
+        setters.setResizeTarget({ name, ns })
+        close?.()
+      }
+    : undefined
+
   const onScale = ['deployments', 'statefulsets', 'daemonsets', 'replicasets'].includes(resource)
     ? () => {
         setters.setScaleError('')
@@ -321,6 +332,7 @@ function buildSharedResourceActions({
     onStopPortForward,
     onRestart,
     onEvict,
+    onResize,
     onScale,
     onTrigger,
     onSuspend,

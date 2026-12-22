@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
 import {
-  Activity, AppWindow, Bell, Binary, Box, Boxes, Clock, Crown, Cpu, Database, FileKey, FileText,
+  Activity, AppWindow, Bell, Binary, Box, Boxes, CircuitBoard, Clock, Crown, Cpu, Database, FileKey, FileText,
   Gauge, GitBranch, Globe, HardDrive, Key, LayoutDashboard, LayoutGrid,
-  Layers, Link, ListOrdered, Lock, Network, Package, Paperclip, Play, Plug,
+  Layers, Link, ListOrdered, Lock, Microchip, Network, Package, Paperclip, Play, Plug,
   Server, Share2, Shield, ShieldCheck, Sliders, Tag, Timer, TrendingUp, Umbrella,
   UserCheck, UserCircle, Users, Webhook,
 } from 'lucide-react'
@@ -112,6 +112,17 @@ export const SIDEBAR_CATEGORIES: SidebarNavCategory[] = [
     ],
   },
   {
+    id: 'devices',
+    label: 'Devices',
+    icon: <Microchip size={11} />,
+    items: [
+      { id: 'resourceclaims',         label: 'Resource Claims',          icon: <CircuitBoard size={12} /> },
+      { id: 'resourceclaimtemplates', label: 'Resource Claim Templates', icon: <Layers size={12} /> },
+      { id: 'deviceclasses',          label: 'Device Classes',           icon: <Microchip size={12} /> },
+      { id: 'resourceslices',         label: 'Resource Slices',          icon: <Cpu size={12} /> },
+    ],
+  },
+  {
     id: 'helm',
     label: 'Helm',
     icon: <Package size={11} />,
@@ -125,7 +136,7 @@ export const SIDEBAR_CATEGORIES: SidebarNavCategory[] = [
     label: 'GitOps',
     icon: <GitBranch size={11} />,
     items: [
-      { id: 'argo-applications', label: 'Argo CD', icon: <ArgoCdIcon size={12} /> },
+      { id: 'argo-applications', label: 'Argo CD', icon: <ArgoCdIcon size={14} /> },
     ],
   },
 ]

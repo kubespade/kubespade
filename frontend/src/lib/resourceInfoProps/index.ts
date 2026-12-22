@@ -54,6 +54,7 @@ export {
   arr,
   rec,
   formatPvcMount,
+  formatPodVolume,
   podTemplateSpec,
   pvcVolumeMap,
   decodeSecretValue,

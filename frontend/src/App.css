@@ -131,11 +131,14 @@ body {
 
 .app-main {
   flex: 1;
+  min-height: 0;
   overflow: hidden;
   display: flex;
   flex-direction: column;
   background: var(--bg);
   min-width: 0;
+  /* Fixed workbench dock overlays content — shrink the pane so lists stay scrollable. */
+  max-height: calc(100% - var(--workbench-content-inset, 0px));
 }
 
 /* ── Ghost title bar (invisible chrome) ── */
@@ -4709,6 +4712,18 @@ button.name-filter-clear:hover {
 .argo-nest-toggle:hover { color: var(--text); border-color: var(--accent-border); }
 .argo-name-stack { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 auto; }
 .argo-name-line { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.argo-tree-twist, .argo-tree-twist-spacer {
+  flex: 0 0 16px; width: 16px; height: 16px; display: inline-flex; align-items: center; justify-content: center;
+  border: none; background: transparent; color: var(--muted); cursor: pointer; border-radius: 4px; padding: 0; margin-right: -2px;
+}
+.argo-tree-twist svg { display: block; }
+.argo-tree-twist:hover { color: var(--text); background: var(--surface2, var(--card)); }
+.argo-tree-twist-spacer { visibility: hidden; cursor: default; }
+.argo-nested-count {
+  font-size: 10px; font-weight: 600; color: var(--muted);
+  background: var(--c-neutral-bg2, var(--surface2, var(--card)));
+  border-radius: 10px; padding: 0 6px; line-height: 16px; min-width: 16px; text-align: center; flex-shrink: 0;
+}
 .argo-nested-badge {
   appearance: none; flex-shrink: 0; font: inherit;
   font-size: 10px; font-weight: 650; letter-spacing: 0.02em;
@@ -4800,6 +4815,26 @@ button.name-filter-clear:hover {
   display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
 }
 .argo-detail-hd-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+/* Visible feedback while an Argo hard-refresh is in flight. */
+.argo-refreshing {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 11px; font-weight: 600; color: var(--text-soft);
+  padding: 2px 9px 3px; border-radius: 999px;
+  background: var(--surface2, var(--card)); border: 1px solid var(--border);
+  white-space: nowrap; animation: argoFadeIn 0.2s ease both;
+}
+.argo-refreshing-dot {
+  width: 7px; height: 7px; border-radius: 50%; background: var(--accent);
+  animation: argoPulse 0.9s ease-in-out infinite;
+}
+.row-action-btn.is-refreshing { color: var(--accent); }
+.row-action-btn.is-refreshing svg { animation: argoSpin 0.8s linear infinite; }
+@keyframes argoSpin { to { transform: rotate(-360deg); } }
+@keyframes argoPulse { 0%, 100% { opacity: 0.3; transform: scale(0.85); } 50% { opacity: 1; transform: scale(1); } }
+@keyframes argoFadeIn { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .argo-refreshing-dot, .row-action-btn.is-refreshing svg { animation: none; }
+}
 .argo-detail-title {
   margin: 0; font-size: 18px; font-weight: 700; color: var(--text);
   font-family: var(--font-sans);
@@ -4848,8 +4883,9 @@ button.name-filter-clear:hover {
   opacity: 0.4; cursor: default;
 }
 .argo-detail-tree-rows {
-  display: flex; flex-direction: column; gap: 6px;
+  display: flex; flex-direction: column; gap: 2px;
   flex: 1 1 auto; min-height: 0; overflow: auto;
+  font-variant-numeric: tabular-nums;
   /* Set by JS from longest Kind label: --argo-kind-col */
 }
 .argo-detail-tree-note {
@@ -4857,14 +4893,15 @@ button.name-filter-clear:hover {
   border: 1px dashed var(--border); border-radius: 8px; background: var(--card);
 }
 .argo-detail-node {
-  display: flex; align-items: center; gap: 12px; padding: 11px 12px;
-  border: 1px solid var(--border); border-radius: 8px; background: var(--card);
-  width: 100%; text-align: left; color: inherit; cursor: pointer;
-  font: inherit; appearance: none; min-height: 48px;
+  display: flex; align-items: center; gap: 6px;
+  padding: var(--density-td-y, 6px) 8px;
+  border: 1px solid transparent; border-radius: 6px; background: transparent;
+  width: 100%; text-align: left; color: inherit;
+  font: inherit; appearance: none; min-height: 0;
 }
 .argo-detail-node:hover {
-  border-color: var(--accent-border);
-  background: color-mix(in srgb, var(--accent-bg) 40%, var(--card));
+  border-color: var(--border);
+  background: var(--surface2, rgba(255,255,255,.02));
 }
 .argo-detail-node.selected {
   border-color: var(--accent-border);
@@ -4877,30 +4914,141 @@ button.name-filter-clear:hover {
 .argo-detail-node.bad:not(.selected) {
   background: var(--c-red-bg, rgba(255,107,99,.06));
 }
-.argo-detail-node-nested {
-  border-left: 2px solid color-mix(in srgb, var(--border) 55%, var(--accent));
+.argo-detail-node-group {
+  opacity: 0.92;
+}
+.argo-detail-node-group .argo-detail-node-name {
+  font-weight: 500; color: var(--muted); font-style: italic;
+}
+.argo-detail-conn {
+  flex: 0 0 auto;
+  min-width: 0;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 12px; line-height: 1; color: var(--muted);
+  white-space: pre; user-select: none;
+}
+.argo-detail-twist,
+.argo-detail-twist-spacer {
+  flex: 0 0 14px; width: 14px; height: 18px;
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 0; border: none; background: transparent;
+  color: var(--muted); font-size: 11px; line-height: 1; cursor: pointer;
+}
+.argo-detail-twist:hover { color: var(--text); }
+.argo-detail-twist-spacer { cursor: default; visibility: hidden; }
+.argo-detail-node-main-btn {
+  flex: 1 1 auto; min-width: 0;
+  display: flex; align-items: center;
+  padding: 0; border: none; background: transparent;
+  text-align: left; color: inherit; font: inherit; cursor: pointer;
 }
 .argo-detail-node-main {
-  display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1 1 auto;
+  display: flex; flex-direction: row; align-items: baseline; gap: 8px; min-width: 0; flex: 1 1 auto;
 }
 .argo-detail-node-name {
-  font-size: 14px; font-weight: 600; color: var(--text); min-width: 0;
-  overflow-wrap: anywhere; word-break: break-word; white-space: normal;
+  font-family: var(--font-sans); font-size: 13px; font-weight: 600; color: var(--text); min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 1 auto;
 }
 .argo-detail-node-ns {
-  font-size: 12px; color: var(--muted);
+  font-size: 11px; color: var(--muted); flex: 0 0 auto;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .argo-detail-tag {
-  font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 999px;
+  font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 4px;
   background: var(--c-yellow-bg); color: var(--c-yellow); white-space: nowrap; flex-shrink: 0;
 }
 .argo-detail-tag.danger { background: var(--c-red-bg); color: var(--c-red); }
-.argo-detail-node-status { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.argo-detail-node-status { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; }
+.argo-detail-node-status .badge { font-size: 10px; padding: 1px 6px; }
 .argo-detail-node.openable .argo-detail-node-name { color: var(--accent); }
 .argo-detail-open-hint {
-  font-size: 11px; font-weight: 600; color: var(--accent); white-space: nowrap;
+  font-size: 10px; font-weight: 600; color: var(--accent); white-space: nowrap;
 }
+.argo-kind-mark {
+  display: inline-flex; align-items: center; gap: 4px;
+  flex: 0 0 var(--argo-kind-col, auto);
+  width: var(--argo-kind-col, auto);
+  min-width: var(--argo-kind-col, auto);
+  box-sizing: border-box;
+  padding: 2px 6px; border-radius: 4px;
+  font-size: 11px; font-weight: 700; letter-spacing: 0.01em;
+  line-height: 1.2; white-space: nowrap;
+}
+.argo-kind-mark svg { flex-shrink: 0; opacity: 0.9; }
+
+/* ── Argo detail: view toggle + graph ─────────────────────── */
+.argo-detail-view-toggle { display: inline-flex; margin-left: 10px; }
+.argo-view-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 28px; height: 24px; border: 1px solid var(--border); background: var(--surface2, var(--card));
+  color: var(--muted); cursor: pointer; padding: 0;
+}
+.argo-view-btn:first-child { border-radius: 6px 0 0 6px; }
+.argo-view-btn:last-child { border-radius: 0 6px 6px 0; border-left: none; }
+.argo-view-btn:hover { color: var(--text); }
+.argo-view-btn.sel { color: var(--accent); background: var(--accent-bg); border-color: var(--accent-border); }
+
+.argo-graph {
+  position: relative; flex: 1 1 auto; min-height: 340px; overflow: hidden;
+  border: 1px solid var(--border); border-radius: 8px; background: var(--surface, var(--card));
+  background-image: radial-gradient(var(--border) 1px, transparent 1px);
+  background-size: 22px 22px; cursor: grab; touch-action: none; user-select: none;
+}
+.argo-graph:active { cursor: grabbing; }
+.argo-graph-canvas { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
+.argo-graph-edges { position: absolute; top: 0; left: 0; pointer-events: none; overflow: visible; }
+.argo-graph-edge { stroke: var(--muted); stroke-width: 1.5; opacity: 0.5; animation: argoEdgeIn 0.32s ease both; }
+@keyframes argoNodeIn { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: scale(1); } }
+@keyframes argoEdgeIn { from { opacity: 0; } to { opacity: 0.5; } }
+.argo-graph-zoomctl {
+  display: inline-flex; align-items: center; gap: 2px; margin-left: auto;
+  background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 2px;
+}
+.argo-graph-zoomctl button {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 26px; height: 22px; border: none; background: transparent; color: var(--text-soft); cursor: pointer; border-radius: 5px;
+  font-size: 15px; font-weight: 600; line-height: 1; font-family: var(--font-sans);
+}
+.argo-graph-zoomctl button svg { display: block; width: 14px; height: 14px; stroke: currentColor; }
+.argo-graph-zoomctl button:hover { color: var(--accent); background: var(--surface2, var(--card)); }
+.argo-graph-zoom { font-size: 11px; color: var(--muted); padding: 0 4px; font-variant-numeric: tabular-nums; min-width: 34px; text-align: center; }
+
+.argo-graph-node {
+  position: absolute; display: flex; flex-direction: column; justify-content: flex-start; gap: 3px;
+  padding: 7px 9px; box-sizing: border-box; text-align: left; cursor: pointer;
+  border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: inherit;
+  font: inherit; overflow: hidden;
+  /* New nodes fade+scale in; existing nodes glide to their new place on reflow. */
+  animation: argoNodeIn 0.32s cubic-bezier(.2,.7,.3,1) both;
+  transition: left 0.3s cubic-bezier(.4,0,.2,1), top 0.3s cubic-bezier(.4,0,.2,1), border-color 0.15s ease, background 0.15s ease;
+}
+/* During collapse/expand the anchor keeps the clicked node fixed, so gliding
+   positions there would read as a wobble — suppress it for that one reflow. */
+.argo-graph-canvas.no-glide .argo-graph-node { transition: border-color 0.15s ease, background 0.15s ease; }
+@media (prefers-reduced-motion: reduce) {
+  .argo-graph-node, .argo-graph-edge { animation: none; transition: border-color 0.15s ease, background 0.15s ease; }
+}
+.argo-graph-node:hover { border-color: var(--accent-border); }
+.argo-graph-node.sel { border-color: var(--accent); background: color-mix(in srgb, var(--accent-bg) 45%, var(--card)); }
+.argo-graph-node.drift:not(.sel) { background: var(--c-yellow-bg); }
+.argo-graph-node.bad:not(.sel) { border-color: var(--c-red); background: var(--c-red-bg); }
+.argo-graph-node-hd { display: flex; align-items: center; gap: 6px; }
+.argo-graph-node-hd .argo-kind-mark { flex: 0 0 auto; }
+.argo-graph-twist, .argo-graph-twist-spacer {
+  margin-left: auto; flex: 0 0 auto; width: 20px; height: 20px; border-radius: 6px;
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+  border: 1px solid color-mix(in srgb, var(--text) 20%, transparent); color: var(--text-soft);
+}
+.argo-graph-twist svg { display: block; }
+.argo-graph-twist:hover { background: var(--accent-bg); border-color: var(--accent-border); color: var(--accent); }
+.argo-graph-twist-spacer { visibility: hidden; }
+.argo-graph-node-name {
+  font-family: var(--font-sans); font-size: 13px; font-weight: 600; color: var(--text); line-height: 1.25;
+  display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; word-break: break-all;
+}
+.argo-graph-node-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.argo-graph-node-badges .badge, .argo-graph-node-badges .argo-detail-tag { font-size: 9px; padding: 1px 5px; }
 .argo-detail-sel {
   margin-top: 2px; padding: 10px 12px;
   border: 1px solid var(--accent-border); border-radius: 8px;
@@ -4924,30 +5072,28 @@ button.name-filter-clear:hover {
   text-transform: uppercase; letter-spacing: 0.04em; font-size: 10px; font-weight: 600;
 }
 .argo-detail-sel-msg { flex: 1 1 100%; line-height: 1.4; }
+.argo-kind-mark.k-deploy,
+.argo-kind.k-deploy { background: var(--c-blue-bg); color: var(--c-blue); }
+.argo-kind-mark.k-pod,
+.argo-kind.k-pod { background: var(--c-green-bg2); color: var(--c-green); }
+.argo-kind-mark.k-svc,
+.argo-kind.k-svc { background: var(--accent-bg); color: var(--accent); }
+.argo-kind-mark.k-cm,
+.argo-kind.k-cm { background: var(--c-neutral-bg); color: var(--c-neutral-txt); }
+.argo-kind-mark.k-sec,
+.argo-kind.k-sec { background: var(--c-yellow-bg2); color: var(--c-yellow); }
+.argo-kind-mark.k-hpa,
+.argo-kind.k-hpa { background: var(--c-blue-bg2); color: var(--c-blue); }
+.argo-kind-mark.k-app,
+.argo-kind.k-app { background: var(--accent-bg2); color: var(--accent); }
+.argo-kind-mark.k-other,
+.argo-kind.k-other { background: var(--c-neutral-bg2); color: var(--muted); }
 .argo-kind {
   display: inline-flex; align-items: center; justify-content: center;
   min-width: 48px; padding: 3px 8px; border-radius: 4px;
   font-size: 11px; font-weight: 700; letter-spacing: 0.02em; flex-shrink: 0;
   line-height: 1.25; white-space: nowrap;
 }
-/* Width from parent --argo-kind-col (= longest Kind in the list). */
-.argo-detail-node > .argo-kind {
-  justify-content: flex-start;
-  box-sizing: border-box;
-  flex: 0 0 var(--argo-kind-col, max-content);
-  width: var(--argo-kind-col, max-content);
-  min-width: var(--argo-kind-col, max-content);
-  font-size: 12px;
-  white-space: nowrap;
-}
-.argo-kind.k-deploy { background: var(--c-blue-bg); color: var(--c-blue); }
-.argo-kind.k-pod { background: var(--c-green-bg2); color: var(--c-green); }
-.argo-kind.k-svc { background: var(--accent-bg); color: var(--accent); }
-.argo-kind.k-cm { background: var(--c-neutral-bg); color: var(--c-neutral-txt); }
-.argo-kind.k-sec { background: var(--c-yellow-bg2); color: var(--c-yellow); }
-.argo-kind.k-hpa { background: var(--c-blue-bg2); color: var(--c-blue); }
-.argo-kind.k-app { background: var(--accent-bg2); color: var(--accent); }
-.argo-kind.k-other { background: var(--c-neutral-bg2); color: var(--muted); }
 
 /* ── Argo CD: sync approval drawer (Phase 3a) ──────────────── */
 .argo-sync-backdrop {
@@ -5560,7 +5706,51 @@ tr:hover .row-actions { opacity: 1; }
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.yaml-panel-header-actions { display: flex; gap: 6px; flex-shrink: 0; }
+.yaml-panel-header-actions { display: flex; gap: 6px; flex-shrink: 0; align-items: center; }
+.yaml-format-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  padding: 2px;
+  margin-right: 2px;
+  border-radius: 7px;
+  background: var(--surface2);
+  border: 1px solid transparent;
+}
+.yaml-format-btn {
+  height: 24px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s;
+}
+.yaml-format-btn:hover:not(:disabled):not(.yaml-format-btn-active) {
+  color: var(--text);
+}
+.yaml-format-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.yaml-format-btn-active {
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: 0 0 0 1px var(--border);
+}
+.yaml-format-note {
+  flex-shrink: 0;
+  padding: 6px 14px;
+  font-size: 11px;
+  color: var(--muted);
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+}
 .yaml-panel-btn {
   display: flex;
   align-items: center;
@@ -8194,6 +8384,101 @@ html[data-theme="light"] .home-header {
 }
 .scale-input:focus { outline: none; border-color: var(--accent); }
 .scale-warn { font-size: 12px; color: var(--c-yellow); }
+
+/* ── Resize Pod Dialog ───────────────────────────────────────────────────── */
+.resize-pod-dialog {
+  width: min(460px, 92vw);
+  gap: 10px;
+}
+.resize-pod-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  margin-top: -4px;
+}
+.resize-pod-name {
+  font-size: 12px;
+  font-family: var(--font-mono);
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.resize-pod-ns {
+  font-size: 11px;
+  color: var(--muted);
+}
+.resize-pod-hint {
+  flex: 0 0 auto;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted);
+  margin: 0;
+}
+.resize-pod-status {
+  font-size: 12px;
+  color: var(--muted);
+}
+.resize-pod-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.resize-pod-container {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+}
+.resize-pod-container-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+}
+.resize-pod-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 10px;
+}
+.resize-pod-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.resize-pod-label {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.resize-pod-input {
+  height: 32px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  padding: 0 10px;
+  width: 100%;
+}
+.resize-pod-input::placeholder {
+  color: var(--muted);
+  opacity: 0.65;
+  font-weight: 400;
+}
+.resize-pod-input:focus {
+  outline: none;
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+}
 
 /* ── Port Forward Dialog ──────────────────────────────────────────────────── */
 .pf-port-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }

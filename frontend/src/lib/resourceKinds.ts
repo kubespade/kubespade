@@ -11,6 +11,7 @@ export type Resource =
   | 'flowschemas' | 'prioritylevelconfigurations'
   | 'validatingadmissionpolicies' | 'validatingadmissionpolicybindings'
   | 'serviceaccounts' | 'clusterroles' | 'roles' | 'clusterrolebindings' | 'rolebindings' | 'certificatesigningrequests'
+  | 'resourceclaims' | 'resourceclaimtemplates' | 'deviceclasses' | 'resourceslices'
   | 'helm-releases' | 'helm-charts'
   | 'argo-applications'
   | `crd::${string}`
@@ -31,6 +32,7 @@ export const CLUSTER_SCOPED_KINDS = new Set<string>([
   'csidrivers', 'csinodes', 'volumeattachments',
   'flowschemas', 'prioritylevelconfigurations',
   'validatingadmissionpolicies', 'validatingadmissionpolicybindings',
+  'deviceclasses', 'resourceslices',
 ])
 
 export function isClusterScopedKind(kind: string): boolean {

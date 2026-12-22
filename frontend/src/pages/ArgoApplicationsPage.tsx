@@ -16,7 +16,7 @@ import { fixedAnchorCenterTop } from '../lib/uiZoom'
 
 const BAD_HEALTH = new Set(['Degraded', 'Missing'])
 
-type GroupBy = 'project' | 'namespace' | 'destination'
+type GroupBy = 'none' | 'project' | 'namespace' | 'destination'
 
 function syncStatusClass(status: string): string {
   switch (status) {
@@ -87,6 +87,7 @@ function attnRank(a: ArgoApplication): number {
 }
 
 function groupKey(a: ArgoApplication, by: GroupBy): string {
+  if (by === 'none') return ''
   if (by === 'namespace') return a.namespace || '—'
   if (by === 'destination') return shortDestCluster(a.destServer)
   return a.project || 'default'
@@ -114,11 +115,11 @@ export function ArgoApplicationsPage({ profile }: { profile: string }) {
   const [syncFilter, setSyncFilter] = useState<string | null>(null)
   const [healthFilter, setHealthFilter] = useState<string | null>(null)
   const [projectFilter, setProjectFilter] = useState<string | null>(null)
-  const [groupBy, setGroupBy] = useState<GroupBy>('project')
+  const [groupBy, setGroupBy] = useState<GroupBy>('none')
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [openOverride, setOpenOverride] = useState<Record<string, boolean>>({})
-  const [actionError, setActionError] = useState('')
   const [tip, setTip] = useState<{ text: string; x: number; y: number } | null>(null)
+  const [actionError, setActionError] = useState('')
   /** Stack for app-of-apps drill-down (last = current detail). */
   const [navStack, setNavStack] = useState<{ namespace: string; name: string; openSync?: boolean }[]>([])
   const [checked, setChecked] = useState<Set<string>>(() => new Set())
@@ -162,7 +163,6 @@ export function ArgoApplicationsPage({ profile }: { profile: string }) {
   const searching = nameQuery.trim() !== ''
   const activeFilterCount =
     (syncFilter ? 1 : 0) + (healthFilter ? 1 : 0) + (projectFilter ? 1 : 0)
-  const filtering = activeFilterCount > 0
 
   const filtered = apps.filter(a =>
     (matchesNameQuery(a.name, nameQuery)
@@ -174,23 +174,8 @@ export function ArgoApplicationsPage({ profile }: { profile: string }) {
     && matchesFilters(a),
   )
 
-  /**
-   * Nested children stay out of the main list — open the parent to see them.
-   * Search and status chips (Synced / Healthy / …) include them so matches are visible.
-   */
-  const listApps = searching || filtering
-    ? filtered
-    : filtered.filter(a => !isNestedChild(a, appKeys))
-
-  const childCountByParent = useMemo(() => {
-    const m = new Map<string, number>()
-    for (const a of apps) {
-      if (!isNestedChild(a, appKeys)) continue
-      const pk = `${a.parentNamespace}/${a.parentName}`
-      m.set(pk, (m.get(pk) ?? 0) + 1)
-    }
-    return m
-  }, [apps, appKeys])
+  /** Flat inventory: every Application is shown (like Argo's Applications tab). */
+  const listApps = filtered
 
   const attention = listApps.filter(needsAttention).sort((x, y) => attnRank(y) - attnRank(x))
   const attentionKeys = useMemo(() => new Set(attention.map(appKey)), [attention])
@@ -415,7 +400,6 @@ export function ArgoApplicationsPage({ profile }: { profile: string }) {
     const key = appKey(a)
     const isChecked = checked.has(key)
     const isFocused = focusIdx != null && rowIndex >= 0 && rowIndex === focusIdx
-    const nestedN = childCountByParent.get(key) ?? 0
     const underParent = searching && isNestedChild(a, appKeys)
     const subParts = [
       underParent && a.parentName ? `under ${a.parentName}` : null,
@@ -454,16 +438,6 @@ export function ArgoApplicationsPage({ profile }: { profile: string }) {
                 >
                   <span className="argo-name">{a.name}</span>
                 </button>
-                {nestedN > 0 && (
-                  <button
-                    type="button"
-                    className="argo-nested-badge"
-                    title="Open app to see nested Applications"
-                    onClick={openApp}
-                  >
-                    {nestedN} nested
-                  </button>
-                )}
               </span>
               <button
                 type="button"
@@ -707,6 +681,7 @@ export function ArgoApplicationsPage({ profile }: { profile: string }) {
                 setOpenOverride({})
               }}
             >
+              <option value="none">None (flat)</option>
               <option value="project">Project</option>
               <option value="namespace">Namespace</option>
               <option value="destination">Destination cluster</option>
@@ -814,6 +789,7 @@ export function ArgoApplicationsPage({ profile }: { profile: string }) {
                   : items
                 return (
                   <div key={key}>
+                    {groupBy !== 'none' && (
                     <button type="button" className="argo-group argo-group-btn" onClick={() => toggleGroup(key, open)}>
                       {open ? <ChevronDown size={16} className="argo-chev" /> : <ChevronRight size={16} className="argo-chev" />}
                       <span className="argo-group-name">{key}</span>
@@ -838,6 +814,7 @@ export function ArgoApplicationsPage({ profile }: { profile: string }) {
                       </span>
                       <span className="argo-group-count">{items.length} apps</span>
                     </button>
+                    )}
                     {open && groupRows.length > 0 && (
                       <div className="argo-rows">
                         {groupRows.map(a => (
